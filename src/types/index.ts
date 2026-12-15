@@ -449,6 +449,20 @@ export interface AnnotationOptions {
   bands?: ReferenceBandAnnotation[];
 }
 
+/**
+ * 축 단위(Unit) 또는 타이틀(Title) 스타일 옵션
+ */
+export interface AxisTitleOptions {
+  /** 표시할 축 단위 또는 타이틀 텍스트 (예: `'(만원)'`, `'매출액 (억원)'`, `'기간 (월)'`) */
+  text: string;
+  /** CSS 폰트 문자열 (미지정 시 축 라벨 폰트 계승) */
+  font?: string;
+  /** 글자 색상 (Hex/RGB/`var(--token)`, 미지정 시 축 `labelColor` 계승) */
+  color?: string;
+  /** 축/플롯 경계로부터의 추가 간격 오프셋 (px) */
+  offset?: number;
+}
+
 /** 축(Axis) 옵션 (X축, Y축 공통) */
 export interface AxisOptions {
   /** 축 및 레이블 표시 여부 (기본값: true) */
@@ -467,6 +481,28 @@ export interface AxisOptions {
   labelOffset?: number;
   /** 라벨 값 포맷터 함수 */
   formatter?: (value: string | number) => string;
+  /**
+   * Y축 수치 도메인 최솟값 고정 (선택, `yAxis` 전용)
+   * - 지정 시 자동 산출/nice 확장을 덮어쓰고 정확한 하한으로 고정합니다.
+   */
+  min?: number;
+  /**
+   * Y축 수치 도메인 최댓값 고정 (선택, `yAxis` 전용)
+   * - 지정 시 자동 산출/nice 확장을 덮어쓰고 정확한 상한으로 고정합니다.
+   */
+  max?: number;
+  /**
+   * 목표 눈금 개수 (선택, 기본값: `5`)
+   * - `yAxis`: Y축 눈금 및 수평 격자선(`Grid`) 간격 계산에 함께 적용됩니다 (`2 ~ 20` 범위로 안전 클램핑).
+   * - `xAxis`: 뷰포트 내 표시할 최대 X축 라벨 개수 힌트로 동작합니다.
+   */
+  tickCount?: number;
+  /**
+   * 축 단위(Unit) 또는 타이틀(Title) 표기 (문자열 또는 `AxisTitleOptions`)
+   * - `yAxis`: Y축 최상단 위에 수평 배치 (예: `'(만원)'`, `'(%)'`)
+   * - `xAxis`: X축 라벨 하단 중앙 배치 (예: `'월별'`)
+   */
+  title?: string | AxisTitleOptions;
 }
 
 /**

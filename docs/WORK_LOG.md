@@ -24,6 +24,22 @@
 
 ---
 
+## [2026-12-15 13:40] 축 범위 고정(`min`/`max`) · 눈금 수(`tickCount`) · 축 단위/타이틀(`title`) 확장 (Canvas · SVG · Figma 플러그인 통합)
+
+- **변경된 파일 목록:**
+  - 수정: `src/types/index.ts`, `src/components/Axis.ts`, `src/components/Grid.ts`, `src/utils/svg.ts`, `src/utils/responsive.ts`, `src/series/BarSeries.ts`, `src/core/Chart.ts`, `src/core/LineChart.ts`, `src/index.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`: `AxisTitleOptions` 인터페이스를 신설하고 `AxisOptions`에 `min`, `max`, `tickCount`, `title` 옵션을 추가함.
+  - `src/components/Axis.ts`, `src/components/Grid.ts`, `src/utils/responsive.ts`, `src/utils/svg.ts`: `applyYAxisDomain()`, `normalizeAxisTickCount()`, `normalizeAxisTitle()`를 구현하여 고정 하한/상한(`min`/`max`, 역전·동일값 안전 방어), 눈금 수(`tickCount`, Y축 눈금·수평 격자선·반응형 여백 1:1 정렬), Y축 최상단 수평 단위/타이틀 및 X축 하단 중앙 타이틀 렌더링을 Canvas 2D와 SVG(`buildSvgGridGroup`, `buildSvgAxesGroups`) 양쪽에 반영함.
+  - `src/series/BarSeries.ts`: 0을 포함하지 않는 고정 Y축 범위(예: `[50, 200]`)에서 바가 X축 밖으로 넘치지 않도록 기준선(`baselineVal`)과 바 값을 도메인 내부로 안전 클램핑함.
+  - `src/core/Chart.ts`, `src/core/LineChart.ts`: `initScales()`에서 `applyYAxisDomain()`을 적용하고, `getEffectivePadding()`에서 축 타이틀 여백을 자동 확보하며, `update({ yAxis })` 시 스케일을 즉시 재계산하도록 연동함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 섹션 06에 `축 범위 · 눈금 · 단위 (Axis)` 컨트롤(Y축 Min/Max, 눈금 수 슬라이더, Y/X축 타이틀)을 추가하고 프리뷰, 코드 내보내기, Dev Mode 코드젠, 저장 상태 복원, 피그마 리사이즈 제약 조건(`Y-Axis Title` / `X-Axis Title` Pin)을 모두 동기화함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
 ## [2026-12-15 10:38] 기준선 · 목표 구간 어노테이션(`annotations`) 기능 구현 (Canvas · SVG · Figma 플러그인 통합)
 
 - **변경된 파일 목록:**

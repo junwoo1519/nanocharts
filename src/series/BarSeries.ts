@@ -153,11 +153,16 @@ export class BarSeries {
     const width = this.clampBarWidth(rawWidth * ratio, rawWidth);
     const x = rawX + (rawWidth - width) / 2;
 
-    const baseZero = yScale.scale(0);
+    const [dom0, dom1] = yScale.domain();
+    const domMin = Math.min(dom0, dom1);
+    const domMax = Math.max(dom0, dom1);
+    const baselineVal = Math.max(domMin, Math.min(domMax, 0));
+    const baseZero = yScale.scale(baselineVal);
     const safeValue = typeof item.value === 'number' && Number.isFinite(item.value) ? item.value : 0;
-    const targetY = yScale.scale(safeValue);
+    const clampedValue = Math.max(domMin, Math.min(domMax, safeValue));
+    const targetY = yScale.scale(clampedValue);
 
-    const isPositive = safeValue >= 0;
+    const isPositive = clampedValue >= baselineVal;
     const fullHeight = isPositive ? baseZero - targetY : targetY - baseZero;
     const height = Math.max(0, fullHeight * progress);
     const y = isPositive ? baseZero - height : baseZero;
@@ -194,7 +199,11 @@ export class BarSeries {
     const rawBarGap = useBarGap ? Math.max(0, this.barOptions.barGap!) : 0;
 
     if (mode === 'grouped') {
-      const baseZero = yScale.scale(0);
+      const [dom0, dom1] = yScale.domain();
+      const domMin = Math.min(dom0, dom1);
+      const domMax = Math.max(dom0, dom1);
+      const baselineVal = Math.max(domMin, Math.min(domMax, 0));
+      const baseZero = yScale.scale(baselineVal);
       let barWidth: number;
       let effectiveGap = 0;
 
@@ -221,8 +230,9 @@ export class BarSeries {
 
         const x = alignedStartX + s * (barWidth + effectiveGap);
         const safeValue = typeof item.value === 'number' && Number.isFinite(item.value) ? item.value : 0;
-        const targetY = yScale.scale(safeValue);
-        const isPositive = safeValue >= 0;
+        const clampedValue = Math.max(domMin, Math.min(domMax, safeValue));
+        const targetY = yScale.scale(clampedValue);
+        const isPositive = clampedValue >= baselineVal;
         const fullHeight = isPositive ? baseZero - targetY : targetY - baseZero;
         const height = Math.max(0, fullHeight * progress);
         const y = isPositive ? baseZero - height : baseZero;

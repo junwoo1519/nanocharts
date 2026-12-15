@@ -38,7 +38,7 @@ flowchart LR
 2. **Scale & Geometry 계산**
    - **직교 좌표계 차트 (`BarChart`, `LineChart`)**:
      - `BandScale`: `setDomainCount(slotCount)`와 `range([eff.left, width - eff.right])`로 X축 슬롯 및 뷰포트 윈도우(`[viewStart, viewEnd]`)를 관리합니다.
-     - `LinearScale`: 최솟값/최댓값에 상하 10% 여유를 준 뒤 `.nice(5)`로 도메인을 보정하고, `range([height - eff.bottom, eff.top])`로 Y축 픽셀 매핑을 수행합니다.
+     - `LinearScale`: `applyYAxisDomain()`으로 `yAxis.min`/`max` 고정 또는 상하 10% 여유 + `.nice(tickCount)` 도메인을 보정하고, `range([height - eff.bottom, eff.top])`로 Y축 픽셀 매핑을 수행합니다. `yAxis.tickCount`는 `Axis`, `Grid`, `computeResponsivePadding`에 공통 전달되어 눈금과 격자선이 1:1 정렬됩니다.
      - `LineChart`의 `stacked: true` 모드에서는 `initScales()` 시점에 각 시리즈의 `baseValues[]`와 `stackedValues[]`를 사전 누적 계산합니다.
    - **비직교 좌표계 차트 (`PieChart`, `DonutChart`, `FunnelChart`)**:
      - `PieSeries.calculateSlices()`: 중심점 `(cx, cy)`, 반응형 반지름, 12시(`-PI/2`) 기준 시작/종료 각도, 잔여 `isTrack` 조각을 계산해 `this.slices`에 캐싱합니다.

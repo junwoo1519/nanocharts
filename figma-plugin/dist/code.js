@@ -1,4 +1,4 @@
-const NANOCHARTS_BUILD_META = {"version":"0.1.24","buildId":"0.1.24-1797308861879","buildTime":1797308861879,"builtAt":"2026-12-15T04:27:41.879Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
+const NANOCHARTS_BUILD_META = {"version":"0.1.24","buildId":"0.1.24-1797309485837","buildTime":1797309485837,"builtAt":"2026-12-15T04:38:05.837Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
 /**
  * @fileoverview NanoCharts Figma Plugin Sandbox Controller (code.ts)
  *
@@ -322,7 +322,7 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
     var _a, _b, _c, _d, _e, _f, _g;
     const liveW = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.width) || rawState.exportW || 640);
     const liveH = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.height) || rawState.exportH || 400);
-    const state = Object.assign(Object.assign({ chartType: 'bar', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
+    const state = Object.assign(Object.assign({ chartType: 'bar', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
     const { xLabels, singleData, multiSeries } = parseSavedDataForCodegen(state);
     const tokenList = state.theme === 'custom' && state.customTokens
         ? String(state.customTokens)
@@ -396,6 +396,31 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         return `  annotations: {\n${parts.join('\n')}\n  },`;
     };
     const annotationsCode = buildAnnotationsCodeForCodegen();
+    const buildXAxisCodeForCodegen = () => {
+        const props = [`labelColor: '${labelToken}'`, `color: '${axisLineToken}'`];
+        const xTitle = String(state.xAxisTitle || '').trim();
+        if (xTitle)
+            props.push(`title: ${JSON.stringify(xTitle)}`);
+        return `  xAxis: { ${props.join(', ')} },`;
+    };
+    const buildYAxisCodeForCodegen = (isPercentMode) => {
+        const props = [`labelColor: '${labelToken}'`];
+        const minNum = state.yAxisMin !== '' && state.yAxisMin !== undefined && state.yAxisMin !== null ? Number(state.yAxisMin) : NaN;
+        const maxNum = state.yAxisMax !== '' && state.yAxisMax !== undefined && state.yAxisMax !== null ? Number(state.yAxisMax) : NaN;
+        if (Number.isFinite(minNum))
+            props.push(`min: ${minNum}`);
+        if (Number.isFinite(maxNum))
+            props.push(`max: ${maxNum}`);
+        const ticks = Number(state.yAxisTickCount);
+        if (Number.isFinite(ticks) && ticks !== 5 && ticks >= 2)
+            props.push(`tickCount: ${Math.round(ticks)}`);
+        const yTitle = String(state.yAxisTitle || '').trim();
+        if (yTitle)
+            props.push(`title: ${JSON.stringify(yTitle)}`);
+        if (isPercentMode)
+            props.push(`formatter: (v) => \`\${v}%\``);
+        return `  yAxis: { ${props.join(', ')} },`;
+    };
     let className = 'BarChart';
     const optionsLines = [];
     optionsLines.push(`{`);
@@ -434,10 +459,8 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         optionsLines.push(gridCode);
         if (annotationsCode)
             optionsLines.push(annotationsCode);
-        optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
-        optionsLines.push(mode === 'percent'
-            ? `  yAxis: { labelColor: '${labelToken}', formatter: (v) => \`\${v}%\` },`
-            : `  yAxis: { labelColor: '${labelToken}' },`);
+        optionsLines.push(buildXAxisCodeForCodegen());
+        optionsLines.push(buildYAxisCodeForCodegen(mode === 'percent'));
     }
     else if (state.chartType === 'line') {
         className = 'LineChart';
@@ -459,8 +482,8 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         optionsLines.push(gridCode);
         if (annotationsCode)
             optionsLines.push(annotationsCode);
-        optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
-        optionsLines.push(`  yAxis: { labelColor: '${labelToken}' },`);
+        optionsLines.push(buildXAxisCodeForCodegen());
+        optionsLines.push(buildYAxisCodeForCodegen(false));
     }
     else if (state.chartType === 'funnel') {
         className = 'FunnelChart';
@@ -1765,7 +1788,12 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
             const localX = leaf.x;
             const localY = leaf.y - plotTop;
             if (leaf.type === 'TEXT') {
-                appendPinnedNode(yFrame, leaf, localX, localY, 'MAX', 'SCALE', 'MAX', 'CENTER');
+                if (leaf.name === 'Y-Axis Title') {
+                    appendPinnedNode(yFrame, leaf, localX, localY, 'MAX', 'MIN', 'MIN', 'MAX');
+                }
+                else {
+                    appendPinnedNode(yFrame, leaf, localX, localY, 'MAX', 'SCALE', 'MAX', 'CENTER');
+                }
             }
             else {
                 yFrame.appendChild(leaf);
@@ -1904,7 +1932,12 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
             const lx = leaf.x - plotLeft;
             const ly = leaf.y - (plotTop + plotH);
             if (leaf.type === 'TEXT') {
-                appendPinnedNode(xFrame, leaf, lx, ly, 'SCALE', 'MIN', 'CENTER', 'MIN');
+                if (leaf.name === 'X-Axis Title') {
+                    appendPinnedNode(xFrame, leaf, lx, ly, 'CENTER', 'MAX', 'CENTER', 'MAX');
+                }
+                else {
+                    appendPinnedNode(xFrame, leaf, lx, ly, 'SCALE', 'MIN', 'CENTER', 'MIN');
+                }
             }
             else {
                 xFrame.appendChild(leaf);

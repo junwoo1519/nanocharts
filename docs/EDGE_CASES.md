@@ -27,6 +27,7 @@
 | `Tooltip` | `formatSafeValue()`에서 `NaN`/`Infinity`/`null`/`undefined`를 `'-'`로 포맷하고, `escapeHtml()`로 모든 라벨/값의 HTML 특수문자(`&`, `<`, `>`, `"`, `'`)를 이스케이프해 XSS를 차단. |
 | `svg.ts` | `fmt(n)`은 `!Number.isFinite(n)`이면 `'0'` 반환. |
 | `Annotations` | 비유한 수치(`NaN`/`Infinity`) 또는 매칭되지 않는 X축 라벨은 안전하게 무시. 줌/팬 또는 `includeInDomain: false`로 플롯 영역을 벗어난 기준선은 렌더링 스킵하고 밴드는 `[plotLeft, plotRight]` / `[plotTop, plotBottom]`으로 클램핑. 상단·우측 경계에 근접한 어노테이션 라벨은 하단·좌측으로 자동 반전. |
+| `Axis` (`min`/`max`/`tickCount`/`title`) | `yAxis.min > yAxis.max` 역전 입력 시 자동 스왑, `min === max` 동일값 입력 시 상한 자동 확장(`+10%` 또는 `+10`), `tickCount`는 `2 ~ 20` 범위로 클램핑. 0을 포함하지 않는 고정 Y축 범위(예: `[50, 200]`)에서는 `BarSeries` 기준선을 도메인 내부로 클램핑해 바가 X축 밖으로 넘치지 않도록 방어. |
 
 ---
 

@@ -1365,8 +1365,8 @@
           <div class="section-title">
             <span class="section-num">06</span>
             <div class="section-heading">
-              <span class="section-title-text">그리드 · 기준선 · 목표 구간</span>
-              <span class="section-desc">격자선, 플롯 테두리 및 KPI 기준선·구간 음영</span>
+              <span class="section-title-text">그리드 · 축 범위 · 기준선</span>
+              <span class="section-desc">격자선, Y/X축 범위·단위 및 KPI 기준선·구간</span>
             </div>
           </div>
           <div class="section-header-right">
@@ -1406,6 +1406,34 @@
             <label class="checkbox-row">
               <input type="checkbox" id="chk-grid-band" /> 줄무늬 배경(Band)
             </label>
+          </div>
+
+          <div class="sub-group-label">축 범위 · 눈금 · 단위 (Axis)</div>
+          <div class="row-2">
+            <div class="field">
+              <label>Y축 최솟값 (Min)</label>
+              <input type="number" id="y-axis-min-input" placeholder="자동" />
+            </div>
+            <div class="field">
+              <label>Y축 최댓값 (Max)</label>
+              <input type="number" id="y-axis-max-input" placeholder="자동" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Y축 눈금 수 <span class="val-badge" id="y-axis-ticks-txt">5개</span></label>
+              <div class="slider-box">
+                <input type="range" id="y-axis-ticks-slider" min="2" max="10" value="5" step="1" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Y축 단위 / 타이틀</label>
+              <input type="text" id="y-axis-title-input" placeholder="예: (만원), (%)" />
+            </div>
+          </div>
+          <div class="field">
+            <label>X축 타이틀 (선택)</label>
+            <input type="text" id="x-axis-title-input" placeholder="예: 기간 (월)" />
           </div>
 
           <div class="sub-group-label">기준선 (Reference Line)</div>
@@ -1741,6 +1769,11 @@
       refBandTo: 180,
       refBandLabel: '목표 구간',
       refBandColor: 'green/-',
+      yAxisMin: '',
+      yAxisMax: '',
+      yAxisTickCount: 5,
+      yAxisTitle: '',
+      xAxisTitle: '',
       exportW: 640,
       exportH: 400,
       showLabels: true,
@@ -2358,6 +2391,33 @@
       };
     }
 
+    function buildAxisOptions(labelHex, axisLineHex, isPercentMode = false) {
+      const xTitle = String(state.xAxisTitle || '').trim();
+      const yTitle = String(state.yAxisTitle || '').trim();
+      const rawMin = String(state.yAxisMin ?? '').trim();
+      const rawMax = String(state.yAxisMax ?? '').trim();
+      const parsedMin = rawMin !== '' ? parseFloat(rawMin) : NaN;
+      const parsedMax = rawMax !== '' ? parseFloat(rawMax) : NaN;
+      const tickCount = Math.max(2, Math.min(20, parseInt(state.yAxisTickCount, 10) || 5));
+
+      const xAxisOpt = {
+        labelColor: labelHex,
+        color: axisLineHex,
+        ...(xTitle ? { title: xTitle } : {}),
+      };
+
+      const yAxisOpt = {
+        labelColor: labelHex,
+        tickCount,
+        ...(Number.isFinite(parsedMin) ? { min: parsedMin } : {}),
+        ...(Number.isFinite(parsedMax) ? { max: parsedMax } : {}),
+        ...(yTitle ? { title: yTitle } : {}),
+        ...(isPercentMode ? { formatter: (v) => `${v}%` } : {}),
+      };
+
+      return { xAxisOpt, yAxisOpt };
+    }
+
     function computeChartPadding() {
       const basePad = state.paddingPx ?? 24;
       const hasTopLegend = state.legendPos !== 'none' && state.legendPos.startsWith('top');
@@ -2428,6 +2488,7 @@
               ? 'percent'
               : 'grouped';
         const barLabelPos = resolveEffectiveBarLabelPos(mode);
+        const { xAxisOpt, yAxisOpt } = buildAxisOptions(labelHex, axisLineHex, mode === 'percent');
 
         activeChart = new BarChart(containerEl, {
           data: isMulti ? undefined : singleData,
@@ -2454,15 +2515,13 @@
           },
           grid: gridOpt,
           annotations: annotationsOpt,
-          xAxis: { labelColor: labelHex, color: axisLineHex },
-          yAxis: {
-            labelColor: labelHex,
-            formatter: (v) => (mode === 'percent' ? `${v}%` : `${v}`),
-          },
+          xAxis: xAxisOpt,
+          yAxis: yAxisOpt,
         });
       } else if (state.chartType === 'line') {
         const isStacked = state.seriesMode === 'stacked' || state.seriesMode === 'percent';
         const lineLabelPos = state.lineLabelPos || 'top-outside';
+        const { xAxisOpt, yAxisOpt } = buildAxisOptions(labelHex, axisLineHex, false);
         activeChart = new LineChart(containerEl, {
           data: isMulti ? undefined : singleData,
           series: isMulti ? multiSeries : undefined,
@@ -2497,8 +2556,8 @@
           },
           grid: gridOpt,
           annotations: annotationsOpt,
-          xAxis: { labelColor: labelHex, color: axisLineHex },
-          yAxis: { labelColor: labelHex },
+          xAxis: xAxisOpt,
+          yAxis: yAxisOpt,
         });
       } else if (state.chartType === 'funnel') {
         const funnelLabelPos = state.funnelLabelPos || 'inside';
@@ -3152,6 +3211,33 @@
       renderPreview();
     });
 
+    document.getElementById('y-axis-min-input').addEventListener('input', (e) => {
+      state.yAxisMin = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('y-axis-max-input').addEventListener('input', (e) => {
+      state.yAxisMax = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('y-axis-ticks-slider').addEventListener('input', (e) => {
+      const val = Math.max(2, Math.min(10, parseInt(e.target.value, 10) || 5));
+      state.yAxisTickCount = val;
+      document.getElementById('y-axis-ticks-txt').innerText = `${val}개`;
+      renderPreview();
+    });
+
+    document.getElementById('y-axis-title-input').addEventListener('input', (e) => {
+      state.yAxisTitle = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('x-axis-title-input').addEventListener('input', (e) => {
+      state.xAxisTitle = e.target.value;
+      renderPreview();
+    });
+
     document.querySelectorAll('#size-preset-group .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#size-preset-group .seg-btn').forEach((b) => b.classList.remove('active'));
@@ -3296,6 +3382,29 @@
       const annotationsCode =
         annotationsCodeParts.length > 0 ? `  annotations: {\n${annotationsCodeParts.join('\n')}\n  },` : '';
 
+      const buildXAxisCode = () => {
+        const props = [`labelColor: '${labelToken}'`, `color: '${axisLineToken}'`];
+        const xTitle = String(state.xAxisTitle || '').trim();
+        if (xTitle) props.push(`title: ${JSON.stringify(xTitle)}`);
+        return `  xAxis: { ${props.join(', ')} },`;
+      };
+
+      const buildYAxisCode = (isPercentMode) => {
+        const props = [`labelColor: '${labelToken}'`];
+        const rawMin = String(state.yAxisMin ?? '').trim();
+        const rawMax = String(state.yAxisMax ?? '').trim();
+        const minNum = rawMin !== '' ? parseFloat(rawMin) : NaN;
+        const maxNum = rawMax !== '' ? parseFloat(rawMax) : NaN;
+        if (Number.isFinite(minNum)) props.push(`min: ${minNum}`);
+        if (Number.isFinite(maxNum)) props.push(`max: ${maxNum}`);
+        const ticks = parseInt(state.yAxisTickCount, 10);
+        if (Number.isFinite(ticks) && ticks !== 5 && ticks >= 2) props.push(`tickCount: ${ticks}`);
+        const yTitle = String(state.yAxisTitle || '').trim();
+        if (yTitle) props.push(`title: ${JSON.stringify(yTitle)}`);
+        if (isPercentMode) props.push(`formatter: (v) => \`\${v}%\``);
+        return `  yAxis: { ${props.join(', ')} },`;
+      };
+
       let className = 'BarChart';
       let optionsLines = [];
 
@@ -3347,12 +3456,8 @@
         );
         optionsLines.push(gridCode);
         if (annotationsCode) optionsLines.push(annotationsCode);
-        optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
-        optionsLines.push(
-          mode === 'percent'
-            ? `  yAxis: { labelColor: '${labelToken}', formatter: (v) => \`\${v}%\` },`
-            : `  yAxis: { labelColor: '${labelToken}' },`
-        );
+        optionsLines.push(buildXAxisCode());
+        optionsLines.push(buildYAxisCode(mode === 'percent'));
       } else if (state.chartType === 'line') {
         className = 'LineChart';
         const isStacked = state.seriesMode === 'stacked' || state.seriesMode === 'percent';
@@ -3379,8 +3484,8 @@
         );
         optionsLines.push(gridCode);
         if (annotationsCode) optionsLines.push(annotationsCode);
-        optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
-        optionsLines.push(`  yAxis: { labelColor: '${labelToken}' },`);
+        optionsLines.push(buildXAxisCode());
+        optionsLines.push(buildYAxisCode(false));
       } else if (state.chartType === 'funnel') {
         className = 'FunnelChart';
         const funnelLabelPos = state.funnelLabelPos || 'inside';
@@ -3816,6 +3921,17 @@
           document.getElementById('ref-band-to-input').value = state.refBandTo;
           document.getElementById('ref-band-label-input').value = state.refBandLabel;
           document.getElementById('ref-band-color-select').value = state.refBandColor;
+          state.yAxisMin = state.yAxisMin !== undefined && state.yAxisMin !== null ? String(state.yAxisMin) : '';
+          state.yAxisMax = state.yAxisMax !== undefined && state.yAxisMax !== null ? String(state.yAxisMax) : '';
+          state.yAxisTickCount = Math.max(2, Math.min(10, parseInt(state.yAxisTickCount, 10) || 5));
+          state.yAxisTitle = state.yAxisTitle !== undefined ? String(state.yAxisTitle) : '';
+          state.xAxisTitle = state.xAxisTitle !== undefined ? String(state.xAxisTitle) : '';
+          document.getElementById('y-axis-min-input').value = state.yAxisMin;
+          document.getElementById('y-axis-max-input').value = state.yAxisMax;
+          document.getElementById('y-axis-ticks-slider').value = state.yAxisTickCount;
+          document.getElementById('y-axis-ticks-txt').innerText = `${state.yAxisTickCount}개`;
+          document.getElementById('y-axis-title-input').value = state.yAxisTitle;
+          document.getElementById('x-axis-title-input').value = state.xAxisTitle;
           document.getElementById('export-w').value = state.exportW;
           document.getElementById('export-h').value = state.exportH;
           document.getElementById('chk-labels').checked = state.showLabels;

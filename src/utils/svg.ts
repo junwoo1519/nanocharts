@@ -25,6 +25,7 @@ import type {
 import { BandScale } from '../scale/BandScale';
 import { LinearScale } from '../scale/LinearScale';
 import { resolveGridLineDash } from '../components/Grid';
+import { normalizeAxisTickCount, normalizeAxisTitle } from '../components/Axis';
 import {
   normalizeAnnotationLabel,
   resolveAnnotationDash,
@@ -432,7 +433,8 @@ export function buildSvgGridGroup(
   chartWidth: number,
   padding: Padding,
   xScale?: BandScale,
-  chartHeight?: number
+  chartHeight?: number,
+  yTickCount?: number
 ): string {
   const left = padding.left;
   const right = chartWidth - padding.right;
@@ -442,7 +444,7 @@ export function buildSvgGridGroup(
   const plotW = Math.max(0, right - left);
   const plotH = Math.max(0, bottom - top);
 
-  const ticks = yScale.ticks(5);
+  const ticks = yScale.ticks(normalizeAxisTickCount(yTickCount, 5));
   const els: string[] = [];
 
   // 1. 줄무늬 배경 (Alternate Band)
@@ -890,7 +892,8 @@ export function buildSvgAxesGroups(
 
   // 1. Y-Axis
   if (yAxisOpt?.visible !== false) {
-    const ticks = yScale.ticks(5);
+    const tickCount = normalizeAxisTickCount(yAxisOpt?.tickCount, 5);
+    const ticks = yScale.ticks(tickCount);
     const font = yAxisOpt?.font || '11px Pretendard, sans-serif';
     const labelColor = yAxisOpt?.labelColor || '#94A3B8';
     const labelOffset = yAxisOpt?.labelOffset ?? 8;
@@ -921,6 +924,27 @@ export function buildSvgAxesGroups(
         })
       );
     }
+
+    const yTitleOpt = normalizeAxisTitle(yAxisOpt?.title);
+    if (yTitleOpt) {
+      const [r0, r1] = yScale.range();
+      const plotTop = Math.min(r0, r1);
+      const titleOffset = yTitleOpt.offset ?? 10;
+      const titleY = Math.max(12, plotTop - titleOffset);
+      yEls.push(
+        svgTextElement({
+          id: 'Y-Axis Title',
+          x: Math.max(6, padding.left - labelOffset),
+          y: titleY,
+          text: yTitleOpt.text,
+          font: yTitleOpt.font || font,
+          fill: yTitleOpt.color || labelColor,
+          align: 'left',
+          baseline: 'bottom',
+        })
+      );
+    }
+
     groups.push(`<g id="Y-Axis">\n    ${yEls.join('\n    ')}\n  </g>`);
   }
 
@@ -933,12 +957,12 @@ export function buildSvgAxesGroups(
       const labelColor = xAxisOpt?.labelColor || '#64748B';
       const labelOffset = xAxisOpt?.labelOffset ?? 10;
       const y = chartHeight - padding.bottom + labelOffset;
+      const [rangeX0, rangeX1] = xScale.range();
 
       const xEls: string[] = [];
       const axisColor = xAxisOpt?.color || '#1E293B';
       const axisWidth = xAxisOpt?.lineWidth ?? 1;
       if (axisWidth > 0) {
-        const [rangeX0, rangeX1] = xScale.range();
         const baselineY = chartHeight - padding.bottom;
         const parsedAxisColor = parseSvgColor(axisColor);
         xEls.push(
@@ -951,7 +975,15 @@ export function buildSvgAxesGroups(
       const bandwidth = xScale.bandwidth();
       const step = xScale.step();
       const minSpacing = approxTextWidth + 12;
-      const labelInterval = Math.max(1, Math.ceil(minSpacing / (step || 1)));
+      let labelInterval = Math.max(1, Math.ceil(minSpacing / (step || 1)));
+      if (
+        typeof xAxisOpt?.tickCount === 'number' &&
+        Number.isFinite(xAxisOpt.tickCount) &&
+        xAxisOpt.tickCount > 0
+      ) {
+        const desiredCount = Math.max(1, Math.round(xAxisOpt.tickCount));
+        labelInterval = Math.max(labelInterval, Math.ceil(count / desiredCount));
+      }
 
       for (let i = start; i <= end; i += labelInterval) {
         const item = data[i];
@@ -972,6 +1004,28 @@ export function buildSvgAxesGroups(
           })
         );
       }
+
+      const xTitleOpt = normalizeAxisTitle(xAxisOpt?.title);
+      if (xTitleOpt) {
+        const parsedTickFont = parseCssFont(font);
+        const parsedTitleFont = parseCssFont(xTitleOpt.font || font);
+        const titleOffset = xTitleOpt.offset ?? 6;
+        const desiredBottomY = y + parsedTickFont.fontSize + titleOffset + parsedTitleFont.fontSize;
+        const titleY = Math.min(chartHeight - 4, desiredBottomY);
+        xEls.push(
+          svgTextElement({
+            id: 'X-Axis Title',
+            x: (rangeX0 + rangeX1) / 2,
+            y: titleY,
+            text: xTitleOpt.text,
+            font: xTitleOpt.font || font,
+            fill: xTitleOpt.color || labelColor,
+            align: 'center',
+            baseline: 'bottom',
+          })
+        );
+      }
+
       groups.push(`<g id="X-Axis">\n    ${xEls.join('\n    ')}\n  </g>`);
     }
   }

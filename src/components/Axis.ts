@@ -1,7 +1,87 @@
-import { AxisOptions, DataItem, Padding } from '../types';
+import { AxisOptions, AxisTitleOptions, DataItem, Padding } from '../types';
 import { LinearScale } from '../scale/LinearScale';
 import { BandScale } from '../scale/BandScale';
 import { resolveColor } from '../utils/tokens';
+
+/**
+ * 눈금 개수(`tickCount`) 옵션을 안전한 정수 범위(`2 ~ 20`)로 정규화합니다.
+ */
+export function normalizeAxisTickCount(tickCount?: number, defaultCount: number = 5): number {
+  if (typeof tickCount !== 'number' || !Number.isFinite(tickCount) || tickCount <= 0) {
+    return defaultCount;
+  }
+  return Math.max(2, Math.min(20, Math.round(tickCount)));
+}
+
+/**
+ * 문자열 또는 객체 형태의 축 타이틀/단위(`AxisOptions.title`)를 정규화합니다.
+ */
+export function normalizeAxisTitle(
+  title: string | AxisTitleOptions | undefined
+): AxisTitleOptions | null {
+  if (!title) return null;
+  if (typeof title === 'string') {
+    const trimmed = title.trim();
+    return trimmed ? { text: trimmed } : null;
+  }
+  const trimmed = (title.text || '').trim();
+  if (!trimmed) return null;
+  return { ...title, text: trimmed };
+}
+
+/**
+ * 데이터 자동 범위(`[autoMin, autoMax]`)와 사용자 지정 `yAxis` 옵션(`min`, `max`, `tickCount`)을
+ * 조합하여 `LinearScale`의 최종 Y축 도메인을 설정합니다.
+ */
+export function applyYAxisDomain(
+  yScale: LinearScale,
+  autoMin: number,
+  autoMax: number,
+  yAxis?: AxisOptions
+): void {
+  const tickCount = normalizeAxisTickCount(yAxis?.tickCount, 5);
+  const hasFixedMin = typeof yAxis?.min === 'number' && Number.isFinite(yAxis.min);
+  const hasFixedMax = typeof yAxis?.max === 'number' && Number.isFinite(yAxis.max);
+
+  if (hasFixedMin && hasFixedMax) {
+    let lo = yAxis!.min as number;
+    let hi = yAxis!.max as number;
+    if (lo > hi) {
+      const tmp = lo;
+      lo = hi;
+      hi = tmp;
+    }
+    if (lo === hi) {
+      hi = lo + (Math.abs(lo) * 0.1 || 10);
+    }
+    yScale.domain([lo, hi]);
+    return;
+  }
+
+  if (hasFixedMin) {
+    const fixedMin = yAxis!.min as number;
+    const rawUpper = autoMax > 0 ? autoMax * 1.1 : 0;
+    const upperSeed = rawUpper > fixedMin ? rawUpper : fixedMin + (Math.abs(fixedMin) * 0.1 || 10);
+    yScale.domain([fixedMin, upperSeed]).nice(tickCount);
+    const [, niceUpper] = yScale.domain();
+    yScale.domain([fixedMin, niceUpper > fixedMin ? niceUpper : upperSeed]);
+    return;
+  }
+
+  if (hasFixedMax) {
+    const fixedMax = yAxis!.max as number;
+    const rawLower = autoMin < 0 ? autoMin * 1.1 : 0;
+    const lowerSeed = rawLower < fixedMax ? rawLower : fixedMax - (Math.abs(fixedMax) * 0.1 || 10);
+    yScale.domain([lowerSeed, fixedMax]).nice(tickCount);
+    const [niceLower] = yScale.domain();
+    yScale.domain([niceLower < fixedMax ? niceLower : lowerSeed, fixedMax]);
+    return;
+  }
+
+  const yMin = autoMin < 0 ? autoMin * 1.1 : 0;
+  const yMax = autoMax > 0 ? autoMax * 1.1 : 0;
+  yScale.domain([yMin, yMax]).nice(tickCount);
+}
 
 /**
  * 캔버스에서 지정된 최대 픽셀 너비(`maxWidth`)를 초과하는 텍스트를 말줄임(`…`) 처리합니다.
@@ -27,6 +107,14 @@ function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: num
   return low > 0 ? text.slice(0, low) + ellipsis : ellipsis;
 }
 
+/**
+ * CSS 폰트 문자열에서 폰트 크기(px)를 추출합니다.
+ */
+function extractFontSizePx(fontStr: string): number {
+  const m = fontStr.match(/(\d+(?:\.\d+)?)px/i);
+  return m ? parseFloat(m[1]) : 11;
+}
+
 export class Axis {
   static renderYAxis(
     ctx: CanvasRenderingContext2D,
@@ -36,7 +124,8 @@ export class Axis {
   ): void {
     if (options?.visible === false) return;
 
-    const ticks = yScale.ticks(5);
+    const tickCount = normalizeAxisTickCount(options?.tickCount, 5);
+    const ticks = yScale.ticks(tickCount);
     const font = options?.font || '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     const labelColor = resolveColor(options?.labelColor || '#94A3B8');
     const labelOffset = options?.labelOffset ?? 8;
@@ -65,6 +154,22 @@ export class Axis {
       ctx.moveTo(padding.left, r0);
       ctx.lineTo(padding.left, r1);
       ctx.stroke();
+    }
+
+    // Y축 단위/타이틀 (플롯 최상단 좌측에 수평 배치)
+    const titleOpt = normalizeAxisTitle(options?.title);
+    if (titleOpt) {
+      const [r0, r1] = yScale.range();
+      const plotTop = Math.min(r0, r1);
+      const titleFont = titleOpt.font || font;
+      const titleColor = resolveColor(titleOpt.color || options?.labelColor || '#94A3B8');
+      const titleOffset = titleOpt.offset ?? 10;
+      const titleY = Math.max(12, plotTop - titleOffset);
+      ctx.font = titleFont;
+      ctx.fillStyle = titleColor;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(titleOpt.text, Math.max(6, padding.left - labelOffset), titleY);
     }
 
     ctx.restore();
@@ -113,7 +218,11 @@ export class Axis {
     // 단일 라벨이 플롯 전체 폭을 넘지 않도록 상한 적용
     const cappedSampleWidth = Math.min(maxTextWidth, Math.max(48, plotWidth * 0.45));
     const minSpacing = cappedSampleWidth + 12;
-    const labelInterval = Math.max(1, Math.ceil(minSpacing / (step || 1)));
+    let labelInterval = Math.max(1, Math.ceil(minSpacing / (step || 1)));
+    if (typeof options?.tickCount === 'number' && Number.isFinite(options.tickCount) && options.tickCount > 0) {
+      const desiredCount = Math.max(1, Math.round(options.tickCount));
+      labelInterval = Math.max(labelInterval, Math.ceil(count / desiredCount));
+    }
     const maxSlotLabelWidth = Math.max(20, Math.min(plotWidth, (step || plotWidth) * labelInterval - 8));
 
     for (let i = start; i <= end; i += labelInterval) {
@@ -139,6 +248,23 @@ export class Axis {
       ctx.moveTo(rangeX0, baselineY);
       ctx.lineTo(rangeX1, baselineY);
       ctx.stroke();
+    }
+
+    // X축 단위/타이틀 (X축 라벨 하단 중앙 배치)
+    const titleOpt = normalizeAxisTitle(options?.title);
+    if (titleOpt) {
+      const tickFontSize = extractFontSizePx(font);
+      const titleFont = titleOpt.font || font;
+      const titleFontSize = extractFontSizePx(titleFont);
+      const titleColor = resolveColor(titleOpt.color || options?.labelColor || '#64748B');
+      const titleOffset = titleOpt.offset ?? 6;
+      const desiredBottomY = y + tickFontSize + titleOffset + titleFontSize;
+      const titleY = Math.min(chartHeight - 4, desiredBottomY);
+      ctx.font = titleFont;
+      ctx.fillStyle = titleColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(titleOpt.text, (rangeX0 + rangeX1) / 2, titleY);
     }
 
     ctx.restore();

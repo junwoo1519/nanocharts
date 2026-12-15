@@ -26,7 +26,7 @@ import { LinearScale } from '../scale/LinearScale';
 import { BandScale } from '../scale/BandScale';
 import { Grid } from '../components/Grid';
 import { Annotations, collectAnnotationYBounds } from '../components/Annotations';
-import { Axis } from '../components/Axis';
+import { Axis, applyYAxisDomain, normalizeAxisTitle } from '../components/Axis';
 import { Tooltip } from '../components/Tooltip';
 import { Legend } from '../components/Legend';
 import { BarSeries, BarGeometry, NormalizedBarSeries } from '../series/BarSeries';
@@ -366,10 +366,13 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       legend: this.options.legend,
       responsive: this.options.responsive,
     });
+    const hasYTitle = Boolean(normalizeAxisTitle(this.options.yAxis?.title));
+    const hasXTitle = Boolean(normalizeAxisTitle(this.options.xAxis?.title));
+    const topWithLegend = responsiveBase.top + (reserved.top ?? 0);
     return {
-      top: responsiveBase.top + (reserved.top ?? 0),
+      top: hasYTitle ? Math.max(topWithLegend, (reserved.top ?? 0) + 28) : topWithLegend,
       right: responsiveBase.right + (reserved.right ?? 0),
-      bottom: responsiveBase.bottom + (reserved.bottom ?? 0),
+      bottom: responsiveBase.bottom + (reserved.bottom ?? 0) + (hasXTitle ? 16 : 0),
       left: responsiveBase.left + (reserved.left ?? 0),
     };
   }
@@ -405,7 +408,14 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
             break;
           }
         }
-        this.yScale.domain([hasNegative ? -100 : 0, 100]).nice(5);
+        const pctMin = hasNegative ? -100 : 0;
+        const pctMax = 100;
+        const yAxisOpt = this.options.yAxis;
+        applyYAxisDomain(this.yScale, pctMin, pctMax, {
+          ...yAxisOpt,
+          min: yAxisOpt?.min ?? pctMin,
+          max: yAxisOpt?.max ?? pctMax,
+        });
         return;
       }
 
@@ -445,9 +455,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         maxVal = 100;
       }
 
-      const yMin = minVal < 0 ? minVal * 1.1 : 0;
-      const yMax = maxVal > 0 ? maxVal * 1.1 : 0;
-      this.yScale.domain([yMin, yMax]).nice(5);
+      applyYAxisDomain(this.yScale, minVal, maxVal, this.options.yAxis);
       return;
     }
 
@@ -477,10 +485,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       maxVal = 100;
     }
 
-    // Y축 범위 계산 (상/하단 10% 여유 패딩 적용 후 nice 확장)
-    const yMin = minVal < 0 ? minVal * 1.1 : 0;
-    const yMax = maxVal > 0 ? maxVal * 1.1 : 0;
-    this.yScale.domain([yMin, yMax]).nice(5);
+    // Y축 범위 계산 (min/max 고정 또는 상/하단 10% 여유 패딩 + nice 확장)
+    applyYAxisDomain(this.yScale, minVal, maxVal, this.options.yAxis);
   }
 
   /**
@@ -529,7 +535,16 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
     const xAxisOpt = axisFont ? { font: axisFont, ...this.options.xAxis } : this.options.xAxis;
     const yAxisOpt = axisFont ? { font: axisFont, ...this.options.yAxis } : this.options.yAxis;
 
-    Grid.render(bgCtx, this.options.grid, this.yScale, this.width, effPadding, this.xScale, this.height);
+    Grid.render(
+      bgCtx,
+      this.options.grid,
+      this.yScale,
+      this.width,
+      effPadding,
+      this.xScale,
+      this.height,
+      this.options.yAxis?.tickCount
+    );
     Annotations.render(
       bgCtx,
       this.options.annotations,
@@ -1044,18 +1059,24 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
     if (options.annotations !== undefined) {
       this.options.annotations = options.annotations;
     }
+    if (options.grid) this.options.grid = options.grid;
+    if (options.xAxis) this.options.xAxis = options.xAxis;
+    if (options.yAxis) this.options.yAxis = options.yAxis;
     if (hasNewData || options.bar || options.legend !== undefined) {
       this.syncLegend();
     }
-    if (hasNewData || hasModeChange || options.legend !== undefined || options.annotations !== undefined) {
+    if (
+      hasNewData ||
+      hasModeChange ||
+      options.legend !== undefined ||
+      options.annotations !== undefined ||
+      options.yAxis !== undefined
+    ) {
       this.initScales();
     }
     if (options.padding) {
       this.padding = { ...this.padding, ...options.padding };
     }
-    if (options.grid) this.options.grid = options.grid;
-    if (options.xAxis) this.options.xAxis = options.xAxis;
-    if (options.yAxis) this.options.yAxis = options.yAxis;
 
     this.syncScaleRanges();
 
@@ -1101,7 +1122,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         svgW,
         effPadding,
         this.xScale,
-        svgH
+        svgH,
+        this.options.yAxis?.tickCount
       );
       if (gridSvg) body.push(gridSvg);
     }

@@ -9,6 +9,7 @@
 
 import type { AxisOptions, LegendOptions, Padding, ResponsiveOptions } from '../types';
 import { LinearScale } from '../scale/LinearScale';
+import { normalizeAxisTickCount } from '../components/Axis';
 
 /**
  * 사용자 `responsive` 옵션을 기본값이 채워진 객체로 정규화합니다.
@@ -139,7 +140,7 @@ export function computeResponsivePadding(params: {
 
   // 3. Y축 눈금 라벨 길이에 따른 좌측 여백(left) 자동 계산 (숫자 잘림 방지)
   if (yScale && yAxis?.visible !== false && userPadding?.left === undefined) {
-    const ticks = yScale.ticks(5);
+    const ticks = yScale.ticks(normalizeAxisTickCount(yAxis?.tickCount, 5));
     let maxLabelLen = 0;
     for (const t of ticks) {
       const formatted = yAxis?.formatter ? yAxis.formatter(t) : t.toLocaleString();

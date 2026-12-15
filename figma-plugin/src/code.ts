@@ -433,6 +433,11 @@ function generateDevModeCodeBlocks(
     refBandTo: 180,
     refBandLabel: '목표 구간',
     refBandColor: 'green/-',
+    yAxisMin: '',
+    yAxisMax: '',
+    yAxisTickCount: 5,
+    yAxisTitle: '',
+    xAxisTitle: '',
     showLabels: true,
     includeBg: true,
     ...rawState,
@@ -528,6 +533,27 @@ function generateDevModeCodeBlocks(
   };
   const annotationsCode = buildAnnotationsCodeForCodegen();
 
+  const buildXAxisCodeForCodegen = (): string => {
+    const props = [`labelColor: '${labelToken}'`, `color: '${axisLineToken}'`];
+    const xTitle = String(state.xAxisTitle || '').trim();
+    if (xTitle) props.push(`title: ${JSON.stringify(xTitle)}`);
+    return `  xAxis: { ${props.join(', ')} },`;
+  };
+
+  const buildYAxisCodeForCodegen = (isPercentMode: boolean): string => {
+    const props = [`labelColor: '${labelToken}'`];
+    const minNum = state.yAxisMin !== '' && state.yAxisMin !== undefined && state.yAxisMin !== null ? Number(state.yAxisMin) : NaN;
+    const maxNum = state.yAxisMax !== '' && state.yAxisMax !== undefined && state.yAxisMax !== null ? Number(state.yAxisMax) : NaN;
+    if (Number.isFinite(minNum)) props.push(`min: ${minNum}`);
+    if (Number.isFinite(maxNum)) props.push(`max: ${maxNum}`);
+    const ticks = Number(state.yAxisTickCount);
+    if (Number.isFinite(ticks) && ticks !== 5 && ticks >= 2) props.push(`tickCount: ${Math.round(ticks)}`);
+    const yTitle = String(state.yAxisTitle || '').trim();
+    if (yTitle) props.push(`title: ${JSON.stringify(yTitle)}`);
+    if (isPercentMode) props.push(`formatter: (v) => \`\${v}%\``);
+    return `  yAxis: { ${props.join(', ')} },`;
+  };
+
   let className = 'BarChart';
   const optionsLines: string[] = [];
   optionsLines.push(`{`);
@@ -581,12 +607,8 @@ function generateDevModeCodeBlocks(
     );
     optionsLines.push(gridCode);
     if (annotationsCode) optionsLines.push(annotationsCode);
-    optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
-    optionsLines.push(
-      mode === 'percent'
-        ? `  yAxis: { labelColor: '${labelToken}', formatter: (v) => \`\${v}%\` },`
-        : `  yAxis: { labelColor: '${labelToken}' },`
-    );
+    optionsLines.push(buildXAxisCodeForCodegen());
+    optionsLines.push(buildYAxisCodeForCodegen(mode === 'percent'));
   } else if (state.chartType === 'line') {
     className = 'LineChart';
     const isStacked = state.seriesMode === 'stacked' || state.seriesMode === 'percent';
@@ -613,8 +635,8 @@ function generateDevModeCodeBlocks(
     );
     optionsLines.push(gridCode);
     if (annotationsCode) optionsLines.push(annotationsCode);
-    optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
-    optionsLines.push(`  yAxis: { labelColor: '${labelToken}' },`);
+    optionsLines.push(buildXAxisCodeForCodegen());
+    optionsLines.push(buildYAxisCodeForCodegen(false));
   } else if (state.chartType === 'funnel') {
     className = 'FunnelChart';
     const funnelLabelPos = state.funnelLabelPos || 'inside';
@@ -2140,7 +2162,11 @@ function buildResponsiveFigmaLayout(
       const localX = leaf.x;
       const localY = leaf.y - plotTop;
       if (leaf.type === 'TEXT') {
-        appendPinnedNode(yFrame, leaf, localX, localY, 'MAX', 'SCALE', 'MAX', 'CENTER');
+        if (leaf.name === 'Y-Axis Title') {
+          appendPinnedNode(yFrame, leaf, localX, localY, 'MAX', 'MIN', 'MIN', 'MAX');
+        } else {
+          appendPinnedNode(yFrame, leaf, localX, localY, 'MAX', 'SCALE', 'MAX', 'CENTER');
+        }
       } else {
         yFrame.appendChild(leaf);
         leaf.x = localX;
@@ -2278,7 +2304,11 @@ function buildResponsiveFigmaLayout(
       const lx = leaf.x - plotLeft;
       const ly = leaf.y - (plotTop + plotH);
       if (leaf.type === 'TEXT') {
-        appendPinnedNode(xFrame, leaf, lx, ly, 'SCALE', 'MIN', 'CENTER', 'MIN');
+        if (leaf.name === 'X-Axis Title') {
+          appendPinnedNode(xFrame, leaf, lx, ly, 'CENTER', 'MAX', 'CENTER', 'MAX');
+        } else {
+          appendPinnedNode(xFrame, leaf, lx, ly, 'SCALE', 'MIN', 'CENTER', 'MIN');
+        }
       } else {
         xFrame.appendChild(leaf);
         leaf.x = lx;

@@ -1,6 +1,7 @@
 import { GridLineStyle, GridOptions, Padding } from '../types';
 import { LinearScale } from '../scale/LinearScale';
 import { BandScale } from '../scale/BandScale';
+import { normalizeAxisTickCount } from './Axis';
 import { drawRoundedRect } from '../utils/canvas';
 import { resolveColor } from '../utils/tokens';
 
@@ -35,7 +36,8 @@ export class Grid {
     chartWidth: number,
     padding: Padding,
     xScale?: BandScale,
-    chartHeight?: number
+    chartHeight?: number,
+    yTickCount?: number
   ): void {
     const left = padding.left;
     const right = chartWidth - padding.right;
@@ -45,7 +47,7 @@ export class Grid {
     const plotW = Math.max(0, right - left);
     const plotH = Math.max(0, bottom - top);
 
-    const yTicks = yScale.ticks(5);
+    const yTicks = yScale.ticks(normalizeAxisTickCount(yTickCount, 5));
 
     // 1. 줄무늬 배경 (Alternate Band / Zebra Fill)
     if (options?.alternateBand?.visible && plotW > 0 && plotH > 0) {
