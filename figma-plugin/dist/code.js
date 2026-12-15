@@ -1,4 +1,4 @@
-const NANOCHARTS_BUILD_META = {"version":"0.1.22","buildId":"0.1.22-1795666032855","buildTime":1795666032855,"builtAt":"2026-11-26T04:07:12.855Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
+const NANOCHARTS_BUILD_META = {"version":"0.1.24","buildId":"0.1.24-1797308861879","buildTime":1797308861879,"builtAt":"2026-12-15T04:27:41.879Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
 /**
  * @fileoverview NanoCharts Figma Plugin Sandbox Controller (code.ts)
  *
@@ -322,7 +322,7 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
     var _a, _b, _c, _d, _e, _f, _g;
     const liveW = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.width) || rawState.exportW || 640);
     const liveH = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.height) || rawState.exportH || 400);
-    const state = Object.assign(Object.assign({ chartType: 'bar', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
+    const state = Object.assign(Object.assign({ chartType: 'bar', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
     const { xLabels, singleData, multiSeries } = parseSavedDataForCodegen(state);
     const tokenList = state.theme === 'custom' && state.customTokens
         ? String(state.customTokens)
@@ -364,6 +364,38 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         ? `  legend: false,`
         : `  legend: {\n    visible: true,\n    position: '${state.legendPos}',\n    textColor: '${strongTextToken}',\n    fontFamily: ${JSON.stringify(fontFamily)},\n    fontSize: ${state.fontSize + 1},\n    fontWeight: '${state.fontWeight}',\n  },`;
     const gridCode = `  grid: {\n    y: { visible: ${state.gridY}, color: '${gridToken}', lineWidth: ${state.gridWidth}, style: '${state.gridStyle}' },\n    x: { visible: ${state.gridX}, color: '${gridToken}', lineWidth: ${state.gridWidth}, style: '${state.gridStyle}' },\n    border: { visible: ${state.gridBorder}, color: '${axisLineToken}', lineWidth: ${state.gridWidth} },\n    alternateBand: { visible: ${state.gridBand}, color: '${bandToken}' },\n  },`;
+    const buildAnnotationsCodeForCodegen = () => {
+        var _a;
+        const parts = [];
+        if (state.refLineEnabled) {
+            const axis = state.refLineAxis === 'x' ? 'x' : 'y';
+            const rawVal = String((_a = state.refLineValue) !== null && _a !== void 0 ? _a : '180').trim();
+            const parsedNum = parseFloat(rawVal);
+            const valLiteral = axis === 'y'
+                ? String(Number.isFinite(parsedNum) ? parsedNum : 180)
+                : !Number.isNaN(parsedNum) && String(parsedNum) === rawVal
+                    ? String(parsedNum)
+                    : JSON.stringify(rawVal || '3월');
+            const lineTok = toCssVarTokenForCodegen(state.refLineColor || 'red/-');
+            const lbl = String(state.refLineLabel || '').trim();
+            const labelPart = lbl ? `, label: ${JSON.stringify(lbl)}` : '';
+            parts.push(`    lines: [{ axis: '${axis}', value: ${valLiteral}, style: '${state.refLineStyle || 'dashed'}', color: '${lineTok}'${labelPart} }],`);
+        }
+        if (state.refBandEnabled) {
+            const fromNum = Number(state.refBandFrom);
+            const toNum = Number(state.refBandTo);
+            if (Number.isFinite(fromNum) && Number.isFinite(toNum)) {
+                const bandTok = toCssVarTokenForCodegen(state.refBandColor || 'green/-');
+                const lbl = String(state.refBandLabel || '').trim();
+                const labelPart = lbl ? `, label: ${JSON.stringify(lbl)}` : '';
+                parts.push(`    bands: [{ axis: 'y', from: ${fromNum}, to: ${toNum}, color: '${bandTok}', opacity: 0.12${labelPart} }],`);
+            }
+        }
+        if (parts.length === 0)
+            return '';
+        return `  annotations: {\n${parts.join('\n')}\n  },`;
+    };
+    const annotationsCode = buildAnnotationsCodeForCodegen();
     let className = 'BarChart';
     const optionsLines = [];
     optionsLines.push(`{`);
@@ -400,6 +432,8 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         optionsLines.push(legendCode);
         optionsLines.push(`  labels: {\n    visible: ${state.showLabels && barLabelPos !== 'none'},\n    position: '${barLabelPos}',\n    color: '${isInsideBar ? insideLabelToken : strongTextToken}',\n    offset: ${labelOffsetVal},\n  },`);
         optionsLines.push(gridCode);
+        if (annotationsCode)
+            optionsLines.push(annotationsCode);
         optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
         optionsLines.push(mode === 'percent'
             ? `  yAxis: { labelColor: '${labelToken}', formatter: (v) => \`\${v}%\` },`
@@ -423,6 +457,8 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         optionsLines.push(legendCode);
         optionsLines.push(`  labels: {\n    visible: ${state.showLabels && lineLabelPos !== 'none'},\n    position: '${lineLabelPos}',\n    color: '${strongTextToken}',\n    offset: ${labelOffsetVal},\n  },`);
         optionsLines.push(gridCode);
+        if (annotationsCode)
+            optionsLines.push(annotationsCode);
         optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
         optionsLines.push(`  yAxis: { labelColor: '${labelToken}' },`);
     }
@@ -1809,7 +1845,10 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                     const lx = leaf.x - plotLeft;
                     const ly = leaf.y - plotTop;
                     const lname = leaf.name || '';
-                    if (leaf.type === 'TEXT' || leaf.type === 'ELLIPSE' || lname.startsWith('Point:')) {
+                    if (leaf.type === 'TEXT' ||
+                        leaf.type === 'ELLIPSE' ||
+                        lname.startsWith('Point:') ||
+                        lname.startsWith('Ref Label Bg:')) {
                         appendPinnedNode(subFrame, leaf, lx, ly, 'SCALE', 'SCALE', 'CENTER', 'CENTER');
                     }
                     else {
@@ -1820,8 +1859,15 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                             if (lname === 'Plot Border') {
                                 leaf.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
                             }
-                            else if (lname.startsWith('Grid Line (')) {
+                            else if (lname.startsWith('Grid Line (') ||
+                                lname.startsWith('Ref Line (Y:') ||
+                                lname.startsWith('Ref Band (Y:')) {
                                 leaf.constraints = { horizontal: 'STRETCH', vertical: 'SCALE' };
+                            }
+                            else if (lname.startsWith('Grid Line X (') ||
+                                lname.startsWith('Ref Line (X:') ||
+                                lname.startsWith('Ref Band (X:')) {
+                                leaf.constraints = { horizontal: 'SCALE', vertical: 'STRETCH' };
                             }
                             else {
                                 leaf.constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
