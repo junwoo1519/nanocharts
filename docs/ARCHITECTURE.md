@@ -13,7 +13,7 @@ src/
 ├── core/                   # 오케스트레이터 & 인프라 (Chart, LineChart, PieChart, DonutChart, FunnelChart, LayerManager, Animator, EventEmitter)
 ├── scale/                  # 데이터 ↔ 픽셀 좌표 변환 엔진 (Scale, LinearScale, BandScale)
 ├── series/                 # 순수 Canvas 2D 도형 및 SVG 직렬화 렌더러 (BarSeries, LineSeries, PieSeries, FunnelSeries)
-├── components/             # 보조 시각화 및 DOM 인터랙션 컴포넌트 (Axis, Grid, Tooltip, Legend)
+├── components/             # 보조 시각화 및 DOM 인터랙션 컴포넌트 (Axis, Grid, Annotations, Tooltip, Legend)
 └── utils/                  # 드로잉(canvas), 디자인 토큰(tokens), 반응형(responsive), SVG 직렬화(svg)
 ```
 
@@ -44,8 +44,8 @@ flowchart LR
      - `PieSeries.calculateSlices()`: 중심점 `(cx, cy)`, 반응형 반지름, 12시(`-PI/2`) 기준 시작/종료 각도, 잔여 `isTrack` 조각을 계산해 `this.slices`에 캐싱합니다.
      - `FunnelSeries.calculateStages()`: 진행 방향(`vertical`/`horizontal`)과 형태(`trapezoid`/`bar`)에 따라 4개 꼭짓점 다각형(`points`) 및 단계별/전체 전환율을 계산해 `this.stages`에 캐싱합니다.
 3. **3단 멀티 레이어 Canvas 렌더링 (`LayerManager`)**
-   - **`background` (z-index: 1, `pointer-events: none`)**: `Grid.render()`, `Axis.renderYAxis()`, `Axis.renderXAxis()`를 렌더링합니다. 애니메이션 프레임 중에는 다시 그리지 않고 1회만 고정 렌더링합니다.
-   - **`series` (z-index: 2, `pointer-events: none`)**: `Animator`의 `progress (0 → 1)`에 따라 데이터 도형과 라벨을 그립니다.
+   - **`background` (z-index: 1, `pointer-events: none`)**: `Grid.render()`, `Annotations.render(..., 'behind')`, `Axis.renderYAxis()`, `Axis.renderXAxis()`를 렌더링합니다. 애니메이션 프레임 중에는 다시 그리지 않고 1회만 고정 렌더링합니다.
+   - **`series` (z-index: 2, `pointer-events: none`)**: `Animator`의 `progress (0 → 1)`에 따라 데이터 도형과 라벨, 그리고 `Annotations.render(..., 'front')`를 그립니다.
      - `BarSeries`: 뷰포트 컬링(`[start, end]`) + 높이 성장(Grow) 애니메이션.
      - `LineSeries`: 좌→우 클리핑 와이프(Wipe) + 수직 상승 보간, 포인트 수가 `samplingThreshold`(`600`)를 초과하면 `downsampleLTTB()` 적용.
      - `PieSeries`: 360° 시계 방향 Sweep + 반지름 85%→100% 확장.
@@ -57,7 +57,7 @@ flowchart LR
    - `FunnelChart`: `isPointInStage()`의 Ray-casting 다각형 내부 판정 알고리즘으로 호버 단계를 검출합니다.
    - 모든 차트에서 호버 변경 시 `Legend.setHoveredKey()`, `Tooltip.show()`/`showMulti()`, `EventEmitter.emit('hover', ...)`가 양방향 동기화됩니다.
 5. **SVG 벡터 추출 (`toSVG`)**
-   - 현재 활성 데이터와 `getEffectivePadding(svgW, svgH)`를 기준으로 `Grid`, `Axes`, `Series`, `Legend`의 SVG 그룹을 조합해 `wrapSvgDocument()`로 반환합니다. `BarChart`/`LineChart`는 추출 직후 원래 캔버스 스케일 범위를 `syncScaleRanges()`로 복원합니다.
+   - 현재 활성 데이터와 `getEffectivePadding(svgW, svgH)`를 기준으로 `Grid`, `Annotations (Back)`, `Axes`, `Series`, `Annotations (Front)`, `Legend`의 SVG 그룹을 조합해 `wrapSvgDocument()`로 반환합니다. `BarChart`/`LineChart`는 추출 직후 원래 캔버스 스케일 범위를 `syncScaleRanges()`로 복원합니다.
 
 ---
 

@@ -26,6 +26,7 @@
 | `PieSeries` / `FunnelSeries` | `safeVal(v)` 헬퍼로 `typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0` 처리. |
 | `Tooltip` | `formatSafeValue()`에서 `NaN`/`Infinity`/`null`/`undefined`를 `'-'`로 포맷하고, `escapeHtml()`로 모든 라벨/값의 HTML 특수문자(`&`, `<`, `>`, `"`, `'`)를 이스케이프해 XSS를 차단. |
 | `svg.ts` | `fmt(n)`은 `!Number.isFinite(n)`이면 `'0'` 반환. |
+| `Annotations` | 비유한 수치(`NaN`/`Infinity`) 또는 매칭되지 않는 X축 라벨은 안전하게 무시. 줌/팬 또는 `includeInDomain: false`로 플롯 영역을 벗어난 기준선은 렌더링 스킵하고 밴드는 `[plotLeft, plotRight]` / `[plotTop, plotBottom]`으로 클램핑. 상단·우측 경계에 근접한 어노테이션 라벨은 하단·좌측으로 자동 반전. |
 
 ---
 

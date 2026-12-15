@@ -24,6 +24,23 @@
 
 ---
 
+## [2026-12-15 10:38] 기준선 · 목표 구간 어노테이션(`annotations`) 기능 구현 (Canvas · SVG · Figma 플러그인 통합)
+
+- **변경된 파일 목록:**
+  - 생성: `src/components/Annotations.ts`
+  - 수정: `src/types/index.ts`, `src/utils/svg.ts`, `src/core/Chart.ts`, `src/core/LineChart.ts`, `src/index.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`: `AnnotationOptions`, `ReferenceLineAnnotation`, `ReferenceBandAnnotation`, `AnnotationLabelOptions`, `AnnotationStrokeStyle`, `AnnotationLabelAlign`, `AnnotationLayer` 타입을 추가하고 `BarChartOptions`, `LineChartOptions`에 `annotations` 옵션, `SvgExportOptions`에 `includeAnnotations` 옵션을 확장함.
+  - `src/components/Annotations.ts`: 수평(Y축 목표선/평균선·정상 구간 밴드) 및 수직(X축 이벤트 시점 마커·프로모션 기간 밴드) 어노테이션의 Canvas 2D 렌더러(`Annotations.render`), Y축 도메인 자동 확장 유틸(`collectAnnotationYBounds`), 선 패턴 해석(`resolveAnnotationDash`), 줌/팬 뷰포트 클램핑 및 경계 자동 반전 라벨(선택적 Pill 배지 배경 포함) 렌더링을 구현함.
+  - `src/utils/svg.ts`: `buildSvgAnnotationsGroup()`을 추가하여 Canvas 2D와 1:1 동일한 순수 벡터 SVG(`<g id="Annotations (Back)">`, `<g id="Annotations (Front)">`) 직렬화를 지원하고 디자인 토큰(`var(--token)`)을 해석하도록 구현함.
+  - `src/core/Chart.ts`, `src/core/LineChart.ts`: `initScales()`에서 `collectAnnotationYBounds()`로 Y축 도메인을 자동 확장(`includeInDomain !== false`)하고, `render()`에서 `'behind'`는 `background` 레이어·`'front'`는 `series` 레이어 상단에 분리 렌더링하며, `update()` 및 `toSVG()`에도 완전 연동함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 섹션 06(`그리드 · 기준선 · 목표 구간`)에 기준선(Y/X축, 값, 라벨, 패턴, 컬러 토큰) 및 목표 구간(From/To, 라벨, 컬러 토큰) 컨트롤을 추가하고 프리뷰, 개발자 코드 내보내기, Dev Mode 코드젠, 저장 상태 복원, 피그마 리사이즈 제약 조건(`STRETCH`/`SCALE`/라벨 배지 Pin)을 모두 동기화함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
 ## [2026-11-26 12:00] 차트 코어 스케일·시리즈 엣지 케이스 및 Figma 플러그인 SVG·레이아웃·폰트 로드 방어 로직 보강
 
 - **변경된 파일 목록:**

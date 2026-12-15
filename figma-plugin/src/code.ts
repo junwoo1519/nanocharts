@@ -422,6 +422,17 @@ function generateDevModeCodeBlocks(
     gridX: false,
     gridBorder: false,
     gridBand: false,
+    refLineEnabled: false,
+    refLineAxis: 'y',
+    refLineValue: '180',
+    refLineLabel: '목표 180',
+    refLineStyle: 'dashed',
+    refLineColor: 'red/-',
+    refBandEnabled: false,
+    refBandFrom: 100,
+    refBandTo: 180,
+    refBandLabel: '목표 구간',
+    refBandColor: 'green/-',
     showLabels: true,
     includeBg: true,
     ...rawState,
@@ -481,6 +492,42 @@ function generateDevModeCodeBlocks(
 
   const gridCode = `  grid: {\n    y: { visible: ${state.gridY}, color: '${gridToken}', lineWidth: ${state.gridWidth}, style: '${state.gridStyle}' },\n    x: { visible: ${state.gridX}, color: '${gridToken}', lineWidth: ${state.gridWidth}, style: '${state.gridStyle}' },\n    border: { visible: ${state.gridBorder}, color: '${axisLineToken}', lineWidth: ${state.gridWidth} },\n    alternateBand: { visible: ${state.gridBand}, color: '${bandToken}' },\n  },`;
 
+  const buildAnnotationsCodeForCodegen = (): string => {
+    const parts: string[] = [];
+    if (state.refLineEnabled) {
+      const axis = state.refLineAxis === 'x' ? 'x' : 'y';
+      const rawVal = String(state.refLineValue ?? '180').trim();
+      const parsedNum = parseFloat(rawVal);
+      const valLiteral =
+        axis === 'y'
+          ? String(Number.isFinite(parsedNum) ? parsedNum : 180)
+          : !Number.isNaN(parsedNum) && String(parsedNum) === rawVal
+            ? String(parsedNum)
+            : JSON.stringify(rawVal || '3월');
+      const lineTok = toCssVarTokenForCodegen(state.refLineColor || 'red/-');
+      const lbl = String(state.refLineLabel || '').trim();
+      const labelPart = lbl ? `, label: ${JSON.stringify(lbl)}` : '';
+      parts.push(
+        `    lines: [{ axis: '${axis}', value: ${valLiteral}, style: '${state.refLineStyle || 'dashed'}', color: '${lineTok}'${labelPart} }],`
+      );
+    }
+    if (state.refBandEnabled) {
+      const fromNum = Number(state.refBandFrom);
+      const toNum = Number(state.refBandTo);
+      if (Number.isFinite(fromNum) && Number.isFinite(toNum)) {
+        const bandTok = toCssVarTokenForCodegen(state.refBandColor || 'green/-');
+        const lbl = String(state.refBandLabel || '').trim();
+        const labelPart = lbl ? `, label: ${JSON.stringify(lbl)}` : '';
+        parts.push(
+          `    bands: [{ axis: 'y', from: ${fromNum}, to: ${toNum}, color: '${bandTok}', opacity: 0.12${labelPart} }],`
+        );
+      }
+    }
+    if (parts.length === 0) return '';
+    return `  annotations: {\n${parts.join('\n')}\n  },`;
+  };
+  const annotationsCode = buildAnnotationsCodeForCodegen();
+
   let className = 'BarChart';
   const optionsLines: string[] = [];
   optionsLines.push(`{`);
@@ -533,6 +580,7 @@ function generateDevModeCodeBlocks(
       `  labels: {\n    visible: ${state.showLabels && barLabelPos !== 'none'},\n    position: '${barLabelPos}',\n    color: '${isInsideBar ? insideLabelToken : strongTextToken}',\n    offset: ${labelOffsetVal},\n  },`
     );
     optionsLines.push(gridCode);
+    if (annotationsCode) optionsLines.push(annotationsCode);
     optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
     optionsLines.push(
       mode === 'percent'
@@ -564,6 +612,7 @@ function generateDevModeCodeBlocks(
       `  labels: {\n    visible: ${state.showLabels && lineLabelPos !== 'none'},\n    position: '${lineLabelPos}',\n    color: '${strongTextToken}',\n    offset: ${labelOffsetVal},\n  },`
     );
     optionsLines.push(gridCode);
+    if (annotationsCode) optionsLines.push(annotationsCode);
     optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
     optionsLines.push(`  yAxis: { labelColor: '${labelToken}' },`);
   } else if (state.chartType === 'funnel') {
@@ -2169,7 +2218,12 @@ function buildResponsiveFigmaLayout(
           const ly = leaf.y - plotTop;
           const lname: string = leaf.name || '';
 
-          if (leaf.type === 'TEXT' || leaf.type === 'ELLIPSE' || lname.startsWith('Point:')) {
+          if (
+            leaf.type === 'TEXT' ||
+            leaf.type === 'ELLIPSE' ||
+            lname.startsWith('Point:') ||
+            lname.startsWith('Ref Label Bg:')
+          ) {
             appendPinnedNode(subFrame, leaf, lx, ly, 'SCALE', 'SCALE', 'CENTER', 'CENTER');
           } else {
             subFrame.appendChild(leaf);
@@ -2178,8 +2232,18 @@ function buildResponsiveFigmaLayout(
             try {
               if (lname === 'Plot Border') {
                 leaf.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
-              } else if (lname.startsWith('Grid Line (')) {
+              } else if (
+                lname.startsWith('Grid Line (') ||
+                lname.startsWith('Ref Line (Y:') ||
+                lname.startsWith('Ref Band (Y:')
+              ) {
                 leaf.constraints = { horizontal: 'STRETCH', vertical: 'SCALE' };
+              } else if (
+                lname.startsWith('Grid Line X (') ||
+                lname.startsWith('Ref Line (X:') ||
+                lname.startsWith('Ref Band (X:')
+              ) {
+                leaf.constraints = { horizontal: 'SCALE', vertical: 'STRETCH' };
               } else {
                 leaf.constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
               }

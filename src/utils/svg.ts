@@ -6,6 +6,10 @@
  */
 
 import type {
+  AnnotationLabelAlign,
+  AnnotationLabelOptions,
+  AnnotationLayer,
+  AnnotationOptions,
   AxisOptions,
   BorderRadius,
   ColorStyle,
@@ -21,6 +25,13 @@ import type {
 import { BandScale } from '../scale/BandScale';
 import { LinearScale } from '../scale/LinearScale';
 import { resolveGridLineDash } from '../components/Grid';
+import {
+  normalizeAnnotationLabel,
+  resolveAnnotationDash,
+  resolveXAnnotationBandBounds,
+  resolveXAnnotationCoord,
+  resolveXAnnotationIndex,
+} from '../components/Annotations';
 import { parseLegendAnchor } from '../components/Legend';
 import { resolveColor } from './tokens';
 
@@ -525,6 +536,342 @@ export function buildSvgGridGroup(
 
   if (els.length === 0) return '';
   return `<g id="Grid">\n    ${els.join('\n    ')}\n  </g>`;
+}
+
+/**
+ * SVG 환경에서 한글(CJK)과 영문/숫자를 구분해 텍스트 대략 너비(px)를 추정합니다.
+ */
+function estimateSvgTextWidth(text: string, fontSize: number): number {
+  let width = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    width += code > 127 ? fontSize * 0.94 : fontSize * 0.58;
+  }
+  return width;
+}
+
+/**
+ * 어노테이션 라벨(선택적 배지 배경 사각형 + 텍스트)을 SVG 요소 배열에 추가합니다.
+ */
+function appendSvgAnnotationLabel(
+  els: string[],
+  idSuffix: string,
+  text: string,
+  anchorX: number,
+  anchorY: number,
+  align: 'left' | 'center' | 'right',
+  baseline: 'top' | 'middle' | 'bottom',
+  labelOpt: AnnotationLabelOptions,
+  fallbackColor: string,
+  defaultFont: string
+): void {
+  const font = labelOpt.font || defaultFont;
+  const parsedFont = parseCssFont(font);
+  const textColor = labelOpt.color || fallbackColor;
+  const rawBg = labelOpt.backgroundColor;
+
+  if (rawBg && rawBg !== 'transparent' && rawBg !== 'none') {
+    const padX = labelOpt.padding?.x ?? 6;
+    const padY = labelOpt.padding?.y ?? 2;
+    const radius = labelOpt.borderRadius ?? 4;
+    const estW = estimateSvgTextWidth(text, parsedFont.fontSize);
+    const boxW = estW + padX * 2;
+    const boxH = parsedFont.fontSize + padY * 2 + 2;
+
+    let boxX = anchorX;
+    if (align === 'center') boxX = anchorX - boxW / 2;
+    else if (align === 'right') boxX = anchorX - boxW;
+
+    let boxY = anchorY;
+    if (baseline === 'middle') boxY = anchorY - boxH / 2;
+    else if (baseline === 'bottom') boxY = anchorY - boxH;
+
+    const parsedBg = parseSvgColor(rawBg);
+    const opAttr = parsedBg.opacity < 0.999 ? ` fill-opacity="${fmt(parsedBg.opacity)}"` : '';
+    const rxAttr = radius > 0 ? ` rx="${fmt(radius)}" ry="${fmt(radius)}"` : '';
+
+    els.push(
+      `<rect id="Ref Label Bg: ${escapeXml(idSuffix)}" x="${fmt(boxX)}" y="${fmt(boxY)}" width="${fmt(boxW)}" height="${fmt(boxH)}"${rxAttr} fill="${escapeXml(parsedBg.color)}"${opAttr} />`
+    );
+    els.push(
+      svgTextElement({
+        id: `Ref Label: ${idSuffix}`,
+        x: boxX + boxW / 2,
+        y: boxY + boxH / 2,
+        text,
+        font,
+        fill: textColor,
+        align: 'center',
+        baseline: 'middle',
+      })
+    );
+  } else {
+    els.push(
+      svgTextElement({
+        id: `Ref Label: ${idSuffix}`,
+        x: anchorX,
+        y: anchorY,
+        text,
+        font,
+        fill: textColor,
+        align,
+        baseline,
+      })
+    );
+  }
+}
+
+/**
+ * 기준선(Reference Line) 및 목표/정상 구간(Reference Band) 어노테이션을
+ * 피그마 호환 `<g id="Annotations ...">` 벡터 그룹으로 변환합니다.
+ */
+export function buildSvgAnnotationsGroup(
+  options: AnnotationOptions | undefined,
+  layer: AnnotationLayer,
+  yScale: LinearScale,
+  xScale: BandScale,
+  data: DataItem[],
+  chartWidth: number,
+  chartHeight: number,
+  padding: Padding,
+  defaultFont?: string
+): string {
+  if (!options) return '';
+
+  const bands = (options.bands || []).filter((b) => (b.layer ?? 'behind') === layer);
+  const lines = (options.lines || []).filter((l) => (l.layer ?? 'front') === layer);
+  if (bands.length === 0 && lines.length === 0) return '';
+
+  const plotLeft = padding.left;
+  const plotRight = chartWidth - padding.right;
+  const [yRangeBottom, yRangeTop] = yScale.range();
+  const plotTop = Math.min(yRangeTop, yRangeBottom);
+  const plotBottom = Math.max(plotTop, chartHeight - padding.bottom);
+  const plotW = Math.max(0, plotRight - plotLeft);
+  const plotH = Math.max(0, plotBottom - plotTop);
+  if (plotW <= 0 || plotH <= 0) return '';
+
+  const fallbackFont =
+    defaultFont || '600 11px Pretendard, Inter, -apple-system, sans-serif';
+  const els: string[] = [];
+
+  // 1. Reference Bands
+  bands.forEach((band, idx) => {
+    const axis = band.axis ?? 'y';
+    let rx = plotLeft;
+    let ry = plotTop;
+    let rw = plotW;
+    let rh = plotH;
+
+    if (axis === 'y') {
+      if (
+        typeof band.from !== 'number' ||
+        !Number.isFinite(band.from) ||
+        typeof band.to !== 'number' ||
+        !Number.isFinite(band.to)
+      ) {
+        return;
+      }
+      const y1 = yScale.scale(band.from);
+      const y2 = yScale.scale(band.to);
+      const clampedTop = Math.max(plotTop, Math.min(y1, y2));
+      const clampedBottom = Math.min(plotBottom, Math.max(y1, y2));
+      if (clampedBottom <= clampedTop) return;
+      ry = clampedTop;
+      rh = clampedBottom - clampedTop;
+    } else {
+      const idxFrom = resolveXAnnotationIndex(band.from, data);
+      const idxTo = resolveXAnnotationIndex(band.to, data);
+      if (idxFrom === null || idxTo === null) return;
+      const bounds = resolveXAnnotationBandBounds(idxFrom, idxTo, xScale);
+      if (!bounds) return;
+      const clampedLeft = Math.max(plotLeft, bounds[0]);
+      const clampedRight = Math.min(plotRight, bounds[1]);
+      if (clampedRight <= clampedLeft) return;
+      rx = clampedLeft;
+      rw = clampedRight - clampedLeft;
+    }
+
+    const baseColorStr = band.color || '#10B981';
+    const parsedFill = parseSvgColor(baseColorStr);
+    const fillOpacity =
+      parsedFill.opacity * (band.opacity !== undefined ? Math.max(0, Math.min(1, band.opacity)) : 0.12);
+    const fillOpAttr = fillOpacity < 0.999 ? ` fill-opacity="${fmt(fillOpacity)}"` : '';
+
+    let strokeAttr = '';
+    if (band.borderWidth && band.borderWidth > 0) {
+      const parsedBorder = parseSvgColor(band.borderColor || baseColorStr);
+      const dash = resolveAnnotationDash(band.borderStyle, undefined, 'solid');
+      const dashAttr = dash.length > 0 ? ` stroke-dasharray="${dash.join(' ')}"` : '';
+      const borderOpAttr =
+        parsedBorder.opacity < 0.999 ? ` stroke-opacity="${fmt(parsedBorder.opacity)}"` : '';
+      strokeAttr = ` stroke="${escapeXml(parsedBorder.color)}"${borderOpAttr} stroke-width="${fmt(band.borderWidth)}"${dashAttr}`;
+    }
+
+    const bandId =
+      band.id ||
+      `Ref Band (${axis.toUpperCase()}: ${String(band.from)}-${String(band.to)}${idx > 0 ? ` #${idx + 1}` : ''})`;
+
+    els.push(
+      `<rect id="${escapeXml(bandId)}" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" fill="${escapeXml(parsedFill.color)}"${fillOpAttr}${strokeAttr} />`
+    );
+
+    const labelOpt = normalizeAnnotationLabel(band.label);
+    if (labelOpt && labelOpt.text) {
+      const offset = labelOpt.offset ?? 6;
+      if (axis === 'y') {
+        const align: AnnotationLabelAlign = labelOpt.align ?? 'end';
+        const anchorX =
+          align === 'start' ? rx + offset : align === 'center' ? rx + rw / 2 : rx + rw - offset;
+        const svgAlign: 'left' | 'center' | 'right' =
+          align === 'start' ? 'left' : align === 'center' ? 'center' : 'right';
+        const isTight = rh < 24;
+        const anchorY = isTight || align === 'center' ? ry + rh / 2 : ry + offset;
+        const svgBaseline: 'top' | 'middle' | 'bottom' =
+          isTight || align === 'center' ? 'middle' : 'top';
+        appendSvgAnnotationLabel(
+          els,
+          labelOpt.text,
+          labelOpt.text,
+          anchorX,
+          anchorY,
+          svgAlign,
+          svgBaseline,
+          labelOpt,
+          baseColorStr,
+          fallbackFont
+        );
+      } else {
+        const align: AnnotationLabelAlign = labelOpt.align ?? 'start';
+        const anchorX = rx + rw / 2;
+        const anchorY =
+          align === 'end' ? ry + rh - offset : align === 'center' ? ry + rh / 2 : ry + offset;
+        const svgBaseline: 'top' | 'middle' | 'bottom' =
+          align === 'end' ? 'bottom' : align === 'center' ? 'middle' : 'top';
+        appendSvgAnnotationLabel(
+          els,
+          labelOpt.text,
+          labelOpt.text,
+          anchorX,
+          anchorY,
+          'center',
+          svgBaseline,
+          labelOpt,
+          baseColorStr,
+          fallbackFont
+        );
+      }
+    }
+  });
+
+  // 2. Reference Lines
+  lines.forEach((line, idx) => {
+    const axis = line.axis ?? 'y';
+    const baseColorStr = line.color || '#EF4444';
+    const parsedStroke = parseSvgColor(baseColorStr);
+    const lineWidth = line.lineWidth ?? 1.5;
+    const totalOpacity =
+      parsedStroke.opacity * (line.opacity !== undefined ? Math.max(0, Math.min(1, line.opacity)) : 1);
+    const opAttr = totalOpacity < 0.999 ? ` stroke-opacity="${fmt(totalOpacity)}"` : '';
+    const dash = resolveAnnotationDash(line.style, line.lineDash, 'dashed');
+    const dashAttr = dash.length > 0 ? ` stroke-dasharray="${dash.join(' ')}"` : '';
+    const labelOpt = normalizeAnnotationLabel(line.label);
+
+    if (axis === 'y') {
+      if (typeof line.value !== 'number' || !Number.isFinite(line.value)) return;
+      const rawY = yScale.scale(line.value);
+      if (!Number.isFinite(rawY) || rawY < plotTop - 0.5 || rawY > plotBottom + 0.5) return;
+      const y = Math.round(rawY) + 0.5;
+      const lineId = line.id || `Ref Line (Y: ${line.value}${idx > 0 ? ` #${idx + 1}` : ''})`;
+
+      els.push(
+        `<line id="${escapeXml(lineId)}" x1="${fmt(plotLeft)}" y1="${fmt(y)}" x2="${fmt(plotRight)}" y2="${fmt(y)}" stroke="${escapeXml(parsedStroke.color)}"${opAttr} stroke-width="${fmt(lineWidth)}"${dashAttr} />`
+      );
+
+      if (labelOpt && labelOpt.text) {
+        const align: AnnotationLabelAlign = labelOpt.align ?? 'end';
+        const offset = labelOpt.offset ?? 6;
+        const parsedFont = parseCssFont(labelOpt.font || fallbackFont);
+        const padY = labelOpt.backgroundColor ? (labelOpt.padding?.y ?? 2) * 2 + 2 : 0;
+        const estLabelH = parsedFont.fontSize + padY;
+        const placeBelow = rawY - offset - estLabelH < plotTop;
+
+        const anchorX =
+          align === 'start'
+            ? plotLeft + 6
+            : align === 'center'
+              ? plotLeft + plotW / 2
+              : plotRight - 6;
+        const svgAlign: 'left' | 'center' | 'right' =
+          align === 'start' ? 'left' : align === 'center' ? 'center' : 'right';
+        const anchorY = placeBelow ? rawY + offset : rawY - offset;
+        const svgBaseline: 'top' | 'middle' | 'bottom' = placeBelow ? 'top' : 'bottom';
+
+        appendSvgAnnotationLabel(
+          els,
+          labelOpt.text,
+          labelOpt.text,
+          anchorX,
+          anchorY,
+          svgAlign,
+          svgBaseline,
+          labelOpt,
+          baseColorStr,
+          fallbackFont
+        );
+      }
+      return;
+    }
+
+    // axis === 'x'
+    const dataIdx = resolveXAnnotationIndex(line.value, data);
+    if (dataIdx === null) return;
+    const rawX = resolveXAnnotationCoord(dataIdx, xScale);
+    if (rawX === null || rawX < plotLeft - 0.5 || rawX > plotRight + 0.5) return;
+    const x = Math.round(rawX) + 0.5;
+    const lineId = line.id || `Ref Line (X: ${String(line.value)}${idx > 0 ? ` #${idx + 1}` : ''})`;
+
+    els.push(
+      `<line id="${escapeXml(lineId)}" x1="${fmt(x)}" y1="${fmt(plotTop)}" x2="${fmt(x)}" y2="${fmt(plotBottom)}" stroke="${escapeXml(parsedStroke.color)}"${opAttr} stroke-width="${fmt(lineWidth)}"${dashAttr} />`
+    );
+
+    if (labelOpt && labelOpt.text) {
+      const align: AnnotationLabelAlign = labelOpt.align ?? 'start';
+      const offset = labelOpt.offset ?? 6;
+      const parsedFont = parseCssFont(labelOpt.font || fallbackFont);
+      const estW = estimateSvgTextWidth(labelOpt.text, parsedFont.fontSize);
+      const padX = labelOpt.backgroundColor ? (labelOpt.padding?.x ?? 6) * 2 : 0;
+      const placeLeft = rawX + offset + estW + padX > plotRight;
+
+      const anchorX = placeLeft ? rawX - offset : rawX + offset;
+      const svgAlign: 'left' | 'center' | 'right' = placeLeft ? 'right' : 'left';
+      const anchorY =
+        align === 'end'
+          ? plotBottom - 6
+          : align === 'center'
+            ? plotTop + plotH / 2
+            : plotTop + 6;
+      const svgBaseline: 'top' | 'middle' | 'bottom' =
+        align === 'end' ? 'bottom' : align === 'center' ? 'middle' : 'top';
+
+      appendSvgAnnotationLabel(
+        els,
+        labelOpt.text,
+        labelOpt.text,
+        anchorX,
+        anchorY,
+        svgAlign,
+        svgBaseline,
+        labelOpt,
+        baseColorStr,
+        fallbackFont
+      );
+    }
+  });
+
+  if (els.length === 0) return '';
+  const groupId = layer === 'behind' ? 'Annotations (Back)' : 'Annotations (Front)';
+  return `<g id="${groupId}">\n    ${els.join('\n    ')}\n  </g>`;
 }
 
 /**

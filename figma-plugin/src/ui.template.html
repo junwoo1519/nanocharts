@@ -1359,14 +1359,14 @@
         </div>
       </section>
 
-      <!-- [06] 그리드(Grid) 선 & 테두리 커스텀 -->
+      <!-- [06] 그리드(Grid) · 기준선 · 목표 구간 -->
       <section class="option-card" id="grid-controls">
         <div class="section-header" role="button" tabindex="0">
           <div class="section-title">
             <span class="section-num">06</span>
             <div class="section-heading">
-              <span class="section-title-text">그리드 선 · 플롯 테두리</span>
-              <span class="section-desc">격자선 패턴, 축 그리드 및 배경 줄무늬</span>
+              <span class="section-title-text">그리드 · 기준선 · 목표 구간</span>
+              <span class="section-desc">격자선, 플롯 테두리 및 KPI 기준선·구간 음영</span>
             </div>
           </div>
           <div class="section-header-right">
@@ -1406,6 +1406,84 @@
             <label class="checkbox-row">
               <input type="checkbox" id="chk-grid-band" /> 줄무늬 배경(Band)
             </label>
+          </div>
+
+          <div class="sub-group-label">기준선 (Reference Line)</div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-ref-line" /> KPI · 이벤트 기준선 표시
+          </label>
+          <div id="ref-line-fields" style="display:none;flex-direction:column;gap:8px;">
+            <div class="row-2">
+              <div class="field">
+                <label>기준 축</label>
+                <select id="ref-line-axis-select">
+                  <option value="y" selected>Y축 수평선 (목표/평균)</option>
+                  <option value="x">X축 수직선 (이벤트 시점)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label id="ref-line-value-label">기준 수치 (Y)</label>
+                <input type="text" id="ref-line-value-input" value="180" placeholder="예: 180 또는 3월" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>선 라벨</label>
+                <input type="text" id="ref-line-label-input" value="목표 180" placeholder="예: 목표 180" />
+              </div>
+              <div class="field">
+                <label>선 패턴</label>
+                <select id="ref-line-style-select">
+                  <option value="dashed" selected>파선 (Dashed)</option>
+                  <option value="solid">실선 (Solid)</option>
+                  <option value="dotted">점선 (Dotted)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>기준선 컬러 토큰</label>
+              <select id="ref-line-color-select">
+                <option value="red/-" selected>Red (red/-)</option>
+                <option value="primary/-">Primary (primary/-)</option>
+                <option value="amber/-">Amber (amber/-)</option>
+                <option value="green/-">Green (green/-)</option>
+                <option value="indigo/-">Indigo (indigo/-)</option>
+                <option value="on-surface/-">Neutral (on-surface/-)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sub-group-label">목표 구간 (Reference Band)</div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-ref-band" /> 정상 · 목표 구간 음영 표시
+          </label>
+          <div id="ref-band-fields" style="display:none;flex-direction:column;gap:8px;">
+            <div class="row-2">
+              <div class="field">
+                <label>시작 값 (From)</label>
+                <input type="number" id="ref-band-from-input" value="100" step="10" />
+              </div>
+              <div class="field">
+                <label>종료 값 (To)</label>
+                <input type="number" id="ref-band-to-input" value="180" step="10" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>구간 라벨</label>
+                <input type="text" id="ref-band-label-input" value="목표 구간" placeholder="예: 정상 범위" />
+              </div>
+              <div class="field">
+                <label>구간 컬러 토큰</label>
+                <select id="ref-band-color-select">
+                  <option value="green/-" selected>Green (green/-)</option>
+                  <option value="teal/-">Teal (teal/-)</option>
+                  <option value="primary/-">Primary (primary/-)</option>
+                  <option value="amber/-">Amber (amber/-)</option>
+                  <option value="red/-">Red (red/-)</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1652,6 +1730,17 @@
       gridX: false,
       gridBorder: false,
       gridBand: false,
+      refLineEnabled: false,
+      refLineAxis: 'y',
+      refLineValue: '180',
+      refLineLabel: '목표 180',
+      refLineStyle: 'dashed',
+      refLineColor: 'red/-',
+      refBandEnabled: false,
+      refBandFrom: 100,
+      refBandTo: 180,
+      refBandLabel: '목표 구간',
+      refBandColor: 'green/-',
       exportW: 640,
       exportH: 400,
       showLabels: true,
@@ -2088,6 +2177,14 @@
       if (pieGapRow) pieGapRow.style.gridTemplateColumns = isDonut ? '' : '1fr';
       document.getElementById('funnel-controls').style.display = isFunnel ? 'flex' : 'none';
       document.getElementById('grid-controls').style.display = isBar || isLine ? '' : 'none';
+      const refLineFieldsEl = document.getElementById('ref-line-fields');
+      const refBandFieldsEl = document.getElementById('ref-band-fields');
+      const refLineValLbl = document.getElementById('ref-line-value-label');
+      if (refLineFieldsEl) refLineFieldsEl.style.display = state.refLineEnabled ? 'flex' : 'none';
+      if (refBandFieldsEl) refBandFieldsEl.style.display = state.refBandEnabled ? 'flex' : 'none';
+      if (refLineValLbl) {
+        refLineValLbl.innerText = state.refLineAxis === 'x' ? '기준 라벨/인덱스 (X)' : '기준 수치 (Y)';
+      }
       const pieLabelFormatField = document.getElementById('pie-label-format-field');
       if (pieLabelFormatField) pieLabelFormatField.style.display = isCircular ? '' : 'none';
       syncLabelPositionSelect();
@@ -2208,7 +2305,57 @@
           ),
         },
       };
-      return { fontOpt, legendOpt, gridOpt };
+      const annotationsOpt = buildAnnotationsOption();
+      return { fontOpt, legendOpt, gridOpt, annotationsOpt };
+    }
+
+    function buildAnnotationsOption() {
+      const lines = [];
+      const bands = [];
+
+      if (state.refLineEnabled) {
+        const axis = state.refLineAxis === 'x' ? 'x' : 'y';
+        const rawVal = String(state.refLineValue ?? '').trim();
+        const numVal = parseFloat(rawVal);
+        let value = null;
+        if (axis === 'y') {
+          if (Number.isFinite(numVal)) value = numVal;
+        } else if (rawVal) {
+          value = !Number.isNaN(numVal) && String(numVal) === rawVal ? numVal : rawVal;
+        }
+        if (value !== null) {
+          const lineColorHex = useTokenColor(state.refLineColor || 'red/-');
+          lines.push({
+            axis,
+            value,
+            style: state.refLineStyle || 'dashed',
+            color: lineColorHex,
+            label: (state.refLineLabel || '').trim() || undefined,
+          });
+        }
+      }
+
+      if (state.refBandEnabled) {
+        const fromVal = parseFloat(state.refBandFrom);
+        const toVal = parseFloat(state.refBandTo);
+        if (Number.isFinite(fromVal) && Number.isFinite(toVal)) {
+          const bandColorHex = useTokenColor(state.refBandColor || 'green/-');
+          bands.push({
+            axis: 'y',
+            from: fromVal,
+            to: toVal,
+            color: bandColorHex,
+            opacity: 0.12,
+            label: (state.refBandLabel || '').trim() || undefined,
+          });
+        }
+      }
+
+      if (lines.length === 0 && bands.length === 0) return undefined;
+      return {
+        ...(lines.length > 0 ? { lines } : {}),
+        ...(bands.length > 0 ? { bands } : {}),
+      };
     }
 
     function computeChartPadding() {
@@ -2246,7 +2393,7 @@
       currentHexToTokenMap = {};
       const { bgHex, gridHex, axisLineHex, labelHex, strongTextHex, insideLabelHex } = getSurfaceTokens();
       const { xLabels, singleData, multiSeries, palette } = parseInputData();
-      const { fontOpt, legendOpt, gridOpt } = buildCommonOptions(strongTextHex, gridHex, axisLineHex);
+      const { fontOpt, legendOpt, gridOpt, annotationsOpt } = buildCommonOptions(strongTextHex, gridHex, axisLineHex);
       const padOpt = computeChartPadding();
       const animOpt = { enabled: Boolean(animate), duration: 420 };
 
@@ -2306,6 +2453,7 @@
             offset: labelOffsetVal,
           },
           grid: gridOpt,
+          annotations: annotationsOpt,
           xAxis: { labelColor: labelHex, color: axisLineHex },
           yAxis: {
             labelColor: labelHex,
@@ -2348,6 +2496,7 @@
             offset: labelOffsetVal,
           },
           grid: gridOpt,
+          annotations: annotationsOpt,
           xAxis: { labelColor: labelHex, color: axisLineHex },
           yAxis: { labelColor: labelHex },
         });
@@ -2931,6 +3080,78 @@
       renderPreview();
     });
 
+    document.getElementById('chk-ref-line').addEventListener('change', (e) => {
+      state.refLineEnabled = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('ref-line-axis-select').addEventListener('change', (e) => {
+      state.refLineAxis = e.target.value === 'x' ? 'x' : 'y';
+      if (state.refLineAxis === 'x' && !Number.isNaN(Number(state.refLineValue))) {
+        state.refLineValue = '3월';
+        state.refLineLabel = '캠페인 시작';
+        document.getElementById('ref-line-value-input').value = state.refLineValue;
+        document.getElementById('ref-line-label-input').value = state.refLineLabel;
+      } else if (state.refLineAxis === 'y' && Number.isNaN(Number(state.refLineValue))) {
+        state.refLineValue = '180';
+        state.refLineLabel = '목표 180';
+        document.getElementById('ref-line-value-input').value = state.refLineValue;
+        document.getElementById('ref-line-label-input').value = state.refLineLabel;
+      }
+      renderPreview();
+    });
+
+    document.getElementById('ref-line-value-input').addEventListener('input', (e) => {
+      state.refLineValue = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('ref-line-label-input').addEventListener('input', (e) => {
+      state.refLineLabel = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('ref-line-style-select').addEventListener('change', (e) => {
+      state.refLineStyle = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('ref-line-color-select').addEventListener('change', (e) => {
+      state.refLineColor = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('chk-ref-band').addEventListener('change', (e) => {
+      state.refBandEnabled = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('ref-band-from-input').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      if (Number.isFinite(v)) {
+        state.refBandFrom = v;
+        renderPreview();
+      }
+    });
+
+    document.getElementById('ref-band-to-input').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      if (Number.isFinite(v)) {
+        state.refBandTo = v;
+        renderPreview();
+      }
+    });
+
+    document.getElementById('ref-band-label-input').addEventListener('input', (e) => {
+      state.refBandLabel = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('ref-band-color-select').addEventListener('change', (e) => {
+      state.refBandColor = e.target.value;
+      renderPreview();
+    });
+
     document.querySelectorAll('#size-preset-group .seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#size-preset-group .seg-btn').forEach((b) => b.classList.remove('active'));
@@ -3042,6 +3263,39 @@
 
       const gridCode = `  grid: {\n    y: { visible: ${state.gridY}, color: '${gridToken}', lineWidth: ${state.gridWidth}, style: '${state.gridStyle}' },\n    x: { visible: ${state.gridX}, color: '${gridToken}', lineWidth: ${state.gridWidth}, style: '${state.gridStyle}' },\n    border: { visible: ${state.gridBorder}, color: '${axisLineToken}', lineWidth: ${state.gridWidth} },\n    alternateBand: { visible: ${state.gridBand}, color: '${bandToken}' },\n  },`;
 
+      const annotationsCodeParts = [];
+      if (state.refLineEnabled) {
+        const axis = state.refLineAxis === 'x' ? 'x' : 'y';
+        const rawVal = String(state.refLineValue ?? '180').trim();
+        const parsedNum = parseFloat(rawVal);
+        const valLiteral =
+          axis === 'y'
+            ? String(Number.isFinite(parsedNum) ? parsedNum : 180)
+            : !Number.isNaN(parsedNum) && String(parsedNum) === rawVal
+              ? String(parsedNum)
+              : JSON.stringify(rawVal || '3월');
+        const lineTok = toCssVarToken(state.refLineColor || 'red/-');
+        const lbl = String(state.refLineLabel || '').trim();
+        const labelPart = lbl ? `, label: ${JSON.stringify(lbl)}` : '';
+        annotationsCodeParts.push(
+          `    lines: [{ axis: '${axis}', value: ${valLiteral}, style: '${state.refLineStyle || 'dashed'}', color: '${lineTok}'${labelPart} }],`
+        );
+      }
+      if (state.refBandEnabled) {
+        const fromNum = Number(state.refBandFrom);
+        const toNum = Number(state.refBandTo);
+        if (Number.isFinite(fromNum) && Number.isFinite(toNum)) {
+          const bandTok = toCssVarToken(state.refBandColor || 'green/-');
+          const lbl = String(state.refBandLabel || '').trim();
+          const labelPart = lbl ? `, label: ${JSON.stringify(lbl)}` : '';
+          annotationsCodeParts.push(
+            `    bands: [{ axis: 'y', from: ${fromNum}, to: ${toNum}, color: '${bandTok}', opacity: 0.12${labelPart} }],`
+          );
+        }
+      }
+      const annotationsCode =
+        annotationsCodeParts.length > 0 ? `  annotations: {\n${annotationsCodeParts.join('\n')}\n  },` : '';
+
       let className = 'BarChart';
       let optionsLines = [];
 
@@ -3092,6 +3346,7 @@
           `  labels: {\n    visible: ${state.showLabels && barLabelPos !== 'none'},\n    position: '${barLabelPos}',\n    color: '${isInsideBarLabelPos(barLabelPos) ? insideLabelToken : strongTextToken}',\n    offset: ${labelOffsetVal},\n  },`
         );
         optionsLines.push(gridCode);
+        if (annotationsCode) optionsLines.push(annotationsCode);
         optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
         optionsLines.push(
           mode === 'percent'
@@ -3123,6 +3378,7 @@
           `  labels: {\n    visible: ${state.showLabels && lineLabelPos !== 'none'},\n    position: '${lineLabelPos}',\n    color: '${strongTextToken}',\n    offset: ${labelOffsetVal},\n  },`
         );
         optionsLines.push(gridCode);
+        if (annotationsCode) optionsLines.push(annotationsCode);
         optionsLines.push(`  xAxis: { labelColor: '${labelToken}', color: '${axisLineToken}' },`);
         optionsLines.push(`  yAxis: { labelColor: '${labelToken}' },`);
       } else if (state.chartType === 'funnel') {
@@ -3538,6 +3794,28 @@
           document.getElementById('chk-grid-x').checked = Boolean(state.gridX);
           document.getElementById('chk-grid-border').checked = Boolean(state.gridBorder);
           document.getElementById('chk-grid-band').checked = Boolean(state.gridBand);
+          state.refLineEnabled = Boolean(state.refLineEnabled);
+          state.refLineAxis = state.refLineAxis === 'x' ? 'x' : 'y';
+          state.refLineValue = state.refLineValue !== undefined ? String(state.refLineValue) : '180';
+          state.refLineLabel = state.refLineLabel !== undefined ? String(state.refLineLabel) : '목표 180';
+          state.refLineStyle = state.refLineStyle || 'dashed';
+          state.refLineColor = state.refLineColor || 'red/-';
+          state.refBandEnabled = Boolean(state.refBandEnabled);
+          state.refBandFrom = state.refBandFrom ?? 100;
+          state.refBandTo = state.refBandTo ?? 180;
+          state.refBandLabel = state.refBandLabel !== undefined ? String(state.refBandLabel) : '목표 구간';
+          state.refBandColor = state.refBandColor || 'green/-';
+          document.getElementById('chk-ref-line').checked = state.refLineEnabled;
+          document.getElementById('ref-line-axis-select').value = state.refLineAxis;
+          document.getElementById('ref-line-value-input').value = state.refLineValue;
+          document.getElementById('ref-line-label-input').value = state.refLineLabel;
+          document.getElementById('ref-line-style-select').value = state.refLineStyle;
+          document.getElementById('ref-line-color-select').value = state.refLineColor;
+          document.getElementById('chk-ref-band').checked = state.refBandEnabled;
+          document.getElementById('ref-band-from-input').value = state.refBandFrom;
+          document.getElementById('ref-band-to-input').value = state.refBandTo;
+          document.getElementById('ref-band-label-input').value = state.refBandLabel;
+          document.getElementById('ref-band-color-select').value = state.refBandColor;
           document.getElementById('export-w').value = state.exportW;
           document.getElementById('export-h').value = state.exportH;
           document.getElementById('chk-labels').checked = state.showLabels;

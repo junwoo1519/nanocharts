@@ -28,12 +28,14 @@ import { Animator } from './Animator';
 import { LinearScale } from '../scale/LinearScale';
 import { BandScale } from '../scale/BandScale';
 import { Grid } from '../components/Grid';
+import { Annotations, collectAnnotationYBounds } from '../components/Annotations';
 import { Axis } from '../components/Axis';
 import { Tooltip } from '../components/Tooltip';
 import { Legend } from '../components/Legend';
 import { LineSeries, NormalizedLineSeries } from '../series/LineSeries';
 import { DEFAULT_PALETTE } from '../series/PieSeries';
 import {
+  buildSvgAnnotationsGroup,
   buildSvgAxesGroups,
   buildSvgGridGroup,
   buildSvgLegendGroup,
@@ -475,6 +477,12 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
         }
       }
 
+      const annBounds = collectAnnotationYBounds(this.options.annotations);
+      if (annBounds.hasBounds) {
+        if (annBounds.max > maxVal) maxVal = annBounds.max;
+        if (annBounds.min < minVal) minVal = annBounds.min;
+      }
+
       if (maxVal === 0 && minVal === 0) {
         maxVal = 100;
       }
@@ -499,6 +507,12 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
       if (typeof d.value !== 'number' || !Number.isFinite(d.value)) continue;
       if (d.value > maxVal) maxVal = d.value;
       if (d.value < minVal) minVal = d.value;
+    }
+
+    const annBounds = collectAnnotationYBounds(this.options.annotations);
+    if (annBounds.hasBounds) {
+      if (annBounds.max > maxVal) maxVal = annBounds.max;
+      if (annBounds.min < minVal) minVal = annBounds.min;
     }
 
     if (maxVal === 0 && minVal === 0) {
@@ -550,10 +564,25 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
     const bgCtx = this.layerManager.getContext('background');
     this.layerManager.clear('background');
     const axisFont = this.options.font ? buildCssFontString(this.options.font, 11, 500) : undefined;
+    const annotationFont = this.options.font
+      ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 600)
+      : undefined;
     const xAxisOpt = axisFont ? { font: axisFont, ...this.options.xAxis } : this.options.xAxis;
     const yAxisOpt = axisFont ? { font: axisFont, ...this.options.yAxis } : this.options.yAxis;
 
     Grid.render(bgCtx, this.options.grid, this.yScale, this.width, effPadding, this.xScale, this.height);
+    Annotations.render(
+      bgCtx,
+      this.options.annotations,
+      'behind',
+      this.yScale,
+      this.xScale,
+      this.activeData,
+      this.width,
+      this.height,
+      effPadding,
+      annotationFont
+    );
     Axis.renderYAxis(bgCtx, yAxisOpt, this.yScale, effPadding);
     Axis.renderXAxis(bgCtx, xAxisOpt, this.xScale, this.activeData, this.height, effPadding);
 
@@ -587,6 +616,18 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
           progress
         );
       }
+      Annotations.render(
+        seriesCtx,
+        this.options.annotations,
+        'front',
+        this.yScale,
+        this.xScale,
+        this.activeData,
+        this.width,
+        this.height,
+        effPadding,
+        annotationFont
+      );
     };
 
     // 2. Series 레이어: 라인 및 영역(Area) 애니메이션 또는 즉시 렌더링
@@ -1039,10 +1080,19 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
       this.options.tooltip = { ...this.options.tooltip, ...options.tooltip };
       this.tooltip.updateOptions(this.options.tooltip);
     }
+    if (options.annotations !== undefined) {
+      this.options.annotations = options.annotations;
+    }
     if (hasNewData || hasStyleChange || hasStackedChange || options.legend !== undefined) {
       this.syncLegend();
     }
-    if (hasNewData || hasStyleChange || hasStackedChange || options.legend !== undefined) {
+    if (
+      hasNewData ||
+      hasStyleChange ||
+      hasStackedChange ||
+      options.legend !== undefined ||
+      options.annotations !== undefined
+    ) {
       this.initScales();
     }
     if (options.padding) {
@@ -1083,6 +1133,9 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
     const body: string[] = [];
 
     const axisFont = this.options.font ? buildCssFontString(this.options.font, 11, 500) : undefined;
+    const annotationFont = this.options.font
+      ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 600)
+      : undefined;
     const xAxisOpt = axisFont ? { font: axisFont, ...this.options.xAxis } : this.options.xAxis;
     const yAxisOpt = axisFont ? { font: axisFont, ...this.options.yAxis } : this.options.yAxis;
 
@@ -1096,6 +1149,21 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
         svgH
       );
       if (gridSvg) body.push(gridSvg);
+    }
+
+    if (exportOptions?.includeAnnotations !== false) {
+      const backAnnSvg = buildSvgAnnotationsGroup(
+        this.options.annotations,
+        'behind',
+        this.yScale,
+        this.xScale,
+        this.activeData,
+        svgW,
+        svgH,
+        effPadding,
+        annotationFont
+      );
+      if (backAnnSvg) body.push(backAnnSvg);
     }
 
     const axesSvg = buildSvgAxesGroups(
@@ -1139,6 +1207,21 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
         defs,
       });
       if (seriesSvg) body.push(seriesSvg);
+    }
+
+    if (exportOptions?.includeAnnotations !== false) {
+      const frontAnnSvg = buildSvgAnnotationsGroup(
+        this.options.annotations,
+        'front',
+        this.yScale,
+        this.xScale,
+        this.activeData,
+        svgW,
+        svgH,
+        effPadding,
+        annotationFont
+      );
+      if (frontAnnSvg) body.push(frontAnnSvg);
     }
 
     if (exportOptions?.includeLegend !== false && this.legend.isVisible()) {

@@ -21,6 +21,7 @@ export type { NormalizedLineSeries } from './series/LineSeries';
 export { FunnelSeries } from './series/FunnelSeries';
 export { Axis } from './components/Axis';
 export { Grid, resolveGridLineDash } from './components/Grid';
+export { Annotations, resolveAnnotationDash, collectAnnotationYBounds } from './components/Annotations';
 export { Tooltip } from './components/Tooltip';
 export { Legend, parseLegendAnchor } from './components/Legend';
 export * from './types';

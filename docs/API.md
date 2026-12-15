@@ -62,6 +62,7 @@
 | :--- | :--- |
 | `xAxis` / `yAxis` (`AxisOptions`) | `visible` (`true`), `color` (X: `#E2E8F0`, Y: `#CBD5E1`), `lineWidth` (X: `1`, Y: 미지정 시 숨김), `font`, `labelColor` (X: `#64748B`, Y: `#94A3B8`), `labelOffset` (X: `10`, Y: `8`), `formatter`. (`tickSize`는 타입 선언만 존재하며 현재 렌더링 미사용) |
 | `grid` (`GridOptions`) | `y` (`visible: true`, `color: '#F1F5F9'`, `lineWidth: 1`, `opacity`, `style: 'solid' \| 'dashed' \| 'dotted'`, `lineDash: [3, 3]`), `x` (`visible: false`), `border` (`visible`, `color: '#CBD5E1'`, `lineWidth: 1`, `lineDash`, `radius: 0`), `alternateBand` (`visible`, `color: 'rgba(148, 163, 184, 0.06)'`, `direction: 'horizontal' \| 'vertical'`) |
+| `annotations` (`AnnotationOptions`) | `lines` (`ReferenceLineAnnotation[]`: `axis` `'y' \| 'x'`, `value`, `color`, `lineWidth`, `opacity`, `style` `'solid' \| 'dashed' \| 'dotted'`, `lineDash`, `label` 문자열 또는 `AnnotationLabelOptions`(`text`, `align`, `offset`, `font`, `color`, `backgroundColor`, `borderRadius`, `padding`), `layer` `'front' \| 'behind'`(기본 `'front'`), `includeInDomain`(기본 `true`)), `bands` (`ReferenceBandAnnotation[]`: `axis` `'y' \| 'x'`, `from`, `to`, `color`, `opacity`(기본 `0.12`), `borderColor`, `borderWidth`, `borderStyle`, `label`, `layer`(기본 `'behind'`), `includeInDomain`(기본 `true`)) |
 | `zoom` | `{ enabled?: boolean (true), minPoints?: number (5) }` — 마우스 휠 커서 중심 확대/축소 |
 | `pan` | `{ enabled?: boolean (true) }` — 마우스 좌클릭 드래그 및 줌인 상태 터치 스와이프 팬 |
 
@@ -169,7 +170,7 @@
 | `replayAnimation()` | 전체 5종 | 등장 애니메이션 처음부터 재실행 |
 | `resetZoom()` | `BarChart`, `LineChart` | 줌/팬 뷰포트를 전체 데이터 범위로 초기화 |
 | `getEffectivePadding(w?, h?)` | 전체 5종 | 반응형 및 범례 예약 여백이 합산된 최종 `Padding` 반환 |
-| `toSVG(exportOptions?: SvgExportOptions)` | 전체 5종 | Figma 호환 순수 벡터 SVG XML 문자열 반환 |
+| `toSVG(exportOptions?: SvgExportOptions)` | 전체 5종 | Figma 호환 순수 벡터 SVG XML 문자열 반환 (`width`, `height`, `backgroundColor`, `backgroundRadius`, `includeLegend`, `includeGrid`, `includeAnnotations`) |
 | `on(event, handler)` / `off(event, handler)` | 전체 5종 | 이벤트 구독 (`on`은 구독 해제 함수 반환) 및 해제 |
 | `destroy()` | 전체 5종 | `ResizeObserver`, `window` 리스너, rAF, DOM 요소, 이벤트 완전 해제 |
 

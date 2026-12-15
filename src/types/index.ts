@@ -304,6 +304,151 @@ export interface GridOptions {
   alternateBand?: GridAlternateBandStyle;
 }
 
+/**
+ * 어노테이션 기준선 선 패턴 프리셋 (`'solid' | 'dashed' | 'dotted'`)
+ */
+export type AnnotationStrokeStyle = GridStrokePattern;
+
+/**
+ * 어노테이션 라벨 정렬 위치
+ * - 수평(Y) 기준선/구간: `'start'`(좌측), `'center'`(중앙), `'end'`(우측, 기본값)
+ * - 수직(X) 기준선/구간: `'start'`(상단, 기본값), `'center'`(중앙), `'end'`(하단)
+ */
+export type AnnotationLabelAlign = 'start' | 'center' | 'end';
+
+/**
+ * 어노테이션 렌더링 레이어 순서
+ * - `'behind'`: 데이터 시리즈(바/라인) 뒤 (`background` 레이어)
+ * - `'front'`: 데이터 시리즈(바/라인) 앞 (`series` 레이어 상단)
+ */
+export type AnnotationLayer = 'behind' | 'front';
+
+/**
+ * 어노테이션(기준선/목표 구간) 라벨 스타일 옵션
+ */
+export interface AnnotationLabelOptions {
+  /** 표시할 텍스트 문자열 */
+  text?: string;
+  /** 라벨 정렬 위치 (`'start' | 'center' | 'end'`) */
+  align?: AnnotationLabelAlign;
+  /** 기준선/구간 경계로부터의 간격 오프셋 (px, 기본값: 6) */
+  offset?: number;
+  /** CSS 폰트 문자열 (미지정 시 차트 전역 `font` 계승) */
+  font?: string;
+  /** 라벨 텍스트 색상 (Hex/RGB/`var(--token)`, 미지정 시 기준선/구간 색상 사용) */
+  color?: string;
+  /** 라벨 배지(Pill) 배경 색상 (Hex/RGB/`var(--token)`, 지정 시 둥근 배경 박스 표시) */
+  backgroundColor?: string;
+  /** 라벨 배지 모서리 둥글기 (px, 기본값: 4) */
+  borderRadius?: number;
+  /** 라벨 배지 내부 여백 (px, 기본값: `{ x: 6, y: 2 }`) */
+  padding?: {
+    x?: number;
+    y?: number;
+  };
+}
+
+/**
+ * 기준선(Reference Line) 어노테이션 옵션
+ * - `axis: 'y'`(기본값): 수평 기준선 (KPI 목표선, 평균선 등, `value`는 Y축 수치)
+ * - `axis: 'x'`: 수직 기준선 (이벤트·배포 시점 마커 등, `value`는 X축 인덱스 또는 X축 라벨 문자열)
+ *
+ * @example
+ * ```ts
+ * const targetLine: ReferenceLineAnnotation = {
+ *   axis: 'y',
+ *   value: 200,
+ *   label: '목표 200',
+ *   color: 'var(--red)',
+ *   style: 'dashed',
+ * };
+ * ```
+ */
+export interface ReferenceLineAnnotation {
+  /** 고유 식별자 (선택) */
+  id?: string;
+  /** 기준 축 (`'y'`: 수평 기준선, `'x'`: 수직 기준선, 기본값: `'y'`) */
+  axis?: 'y' | 'x';
+  /** 기준 위치 값 (`axis: 'y'` 숫자, `axis: 'x'` 인덱스 숫자 또는 X축 라벨 문자열) */
+  value: number | string;
+  /** 기준선 색상 (Hex/RGB/`var(--token)`, 기본값: `'#EF4444'`) */
+  color?: string;
+  /** 기준선 두께 (px, 기본값: 1.5) */
+  lineWidth?: number;
+  /** 기준선 불투명도 (0.0 ~ 1.0, 기본값: 1.0) */
+  opacity?: number;
+  /** 기준선 패턴 프리셋 (`'solid' | 'dashed' | 'dotted'`, 기본값: `'dashed'`) */
+  style?: AnnotationStrokeStyle;
+  /** 커스텀 점선 간격 배열 (예: `[6, 4]`, 지정 시 `style` 프리셋보다 우선) */
+  lineDash?: number[];
+  /** 라벨 텍스트 문자열 또는 상세 라벨 옵션 */
+  label?: string | AnnotationLabelOptions;
+  /** 렌더링 레이어 (`'front'`: 시리즈 위(기본값), `'behind'`: 시리즈 뒤) */
+  layer?: AnnotationLayer;
+  /**
+   * `axis: 'y'` 기준선 값이 데이터 범위를 벗어날 때 Y축 도메인을 자동 확장할지 여부
+   * (기본값: `true` — 목표선 등이 차트 상·하단 밖으로 잘리지 않도록 보장)
+   */
+  includeInDomain?: boolean;
+}
+
+/**
+ * 목표/정상 구간 음영 밴드(Reference Band) 어노테이션 옵션
+ * - `axis: 'y'`(기본값): 수평 음영 구간 (정상 SLA·목표 범위 등, `from`~`to`는 Y축 수치)
+ * - `axis: 'x'`: 수직 음영 구간 (프로모션·이벤트 기간 등, `from`~`to`는 X축 인덱스 또는 라벨 문자열)
+ *
+ * @example
+ * ```ts
+ * const normalBand: ReferenceBandAnnotation = {
+ *   axis: 'y',
+ *   from: 100,
+ *   to: 180,
+ *   label: '목표 구간',
+ *   color: 'var(--green)',
+ *   opacity: 0.12,
+ * };
+ * ```
+ */
+export interface ReferenceBandAnnotation {
+  /** 고유 식별자 (선택) */
+  id?: string;
+  /** 기준 축 (`'y'`: 수평 밴드, `'x'`: 수직 밴드, 기본값: `'y'`) */
+  axis?: 'y' | 'x';
+  /** 구간 시작 값 (`axis: 'y'` 숫자, `axis: 'x'` 인덱스 숫자 또는 X축 라벨 문자열) */
+  from: number | string;
+  /** 구간 종료 값 (`axis: 'y'` 숫자, `axis: 'x'` 인덱스 숫자 또는 X축 라벨 문자열) */
+  to: number | string;
+  /** 구간 채우기 색상 (Hex/RGB/`var(--token)`, 기본값: `'#10B981'`) */
+  color?: string;
+  /** 구간 채우기 불투명도 (0.0 ~ 1.0, 기본값: 0.12) */
+  opacity?: number;
+  /** 구간 외곽 테두리 선 색상 (선택) */
+  borderColor?: string;
+  /** 구간 외곽 테두리 두께 (px, 기본값: 0) */
+  borderWidth?: number;
+  /** 구간 외곽 테두리 선 패턴 (`'solid' | 'dashed' | 'dotted'`, 기본값: `'solid'`) */
+  borderStyle?: AnnotationStrokeStyle;
+  /** 라벨 텍스트 문자열 또는 상세 라벨 옵션 */
+  label?: string | AnnotationLabelOptions;
+  /** 렌더링 레이어 (`'behind'`: 시리즈 뒤(기본값), `'front'`: 시리즈 위) */
+  layer?: AnnotationLayer;
+  /**
+   * `axis: 'y'` 구간 값이 데이터 범위를 벗어날 때 Y축 도메인을 자동 확장할지 여부
+   * (기본값: `true`)
+   */
+  includeInDomain?: boolean;
+}
+
+/**
+ * 차트 어노테이션(기준선 · 목표 구간 음영) 통합 옵션
+ */
+export interface AnnotationOptions {
+  /** 기준선(Reference Line) 목록 */
+  lines?: ReferenceLineAnnotation[];
+  /** 목표/정상 구간(Reference Band) 목록 */
+  bands?: ReferenceBandAnnotation[];
+}
+
 /** 축(Axis) 옵션 (X축, Y축 공통) */
 export interface AxisOptions {
   /** 축 및 레이블 표시 여부 (기본값: true) */
@@ -653,6 +798,8 @@ export interface BarChartOptions {
   labels?: DataLabelOptions;
   /** 배경 격자선 옵션 */
   grid?: GridOptions;
+  /** 기준선 · 목표 구간 어노테이션 옵션 */
+  annotations?: AnnotationOptions;
   /** X축 옵션 */
   xAxis?: AxisOptions;
   /** Y축 옵션 */
@@ -1090,6 +1237,8 @@ export interface LineChartOptions {
   crosshair?: CrosshairOptions;
   /** 배경 격자선 옵션 */
   grid?: GridOptions;
+  /** 기준선 · 목표 구간 어노테이션 옵션 */
+  annotations?: AnnotationOptions;
   /** X축 옵션 */
   xAxis?: AxisOptions;
   /** Y축 옵션 */
@@ -1140,6 +1289,8 @@ export interface SvgExportOptions {
   includeLegend?: boolean;
   /** 배경 격자선(Grid)을 SVG 벡터 레이어에 포함할지 여부 (기본값: true) */
   includeGrid?: boolean;
+  /** 기준선 · 목표 구간 어노테이션(Annotations)을 SVG 벡터 레이어에 포함할지 여부 (기본값: true) */
+  includeAnnotations?: boolean;
 }
 
 // ==========================================
