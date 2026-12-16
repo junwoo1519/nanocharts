@@ -24,8 +24,9 @@ import { EventEmitter } from './EventEmitter';
 import { Animator } from './Animator';
 import { Tooltip } from '../components/Tooltip';
 import { Legend } from '../components/Legend';
+import { EmptyState, normalizeEmptyStateOptions } from '../components/EmptyState';
 import { FunnelSeries } from '../series/FunnelSeries';
-import { buildSvgLegendGroup, wrapSvgDocument } from '../utils/svg';
+import { buildSvgEmptyStateGroup, buildSvgLegendGroup, wrapSvgDocument } from '../utils/svg';
 import {
   normalizeResponsiveOptions,
   resolveContainerDimensions,
@@ -255,6 +256,33 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
 
     const effPadding = this.getEffectivePadding();
     const seriesCtx = this.layerManager.getContext('series');
+
+    if (activeData.length === 0 && normalizeEmptyStateOptions(this.options.emptyState).enabled) {
+      this.animator.cancel();
+      this.stages = [];
+      this.layerManager.clear('background');
+      this.layerManager.clear('series');
+      this.layerManager.clear('interaction');
+      this.tooltip.hide();
+      const emptyFont = this.options.font
+        ? buildCssFontString(this.options.font, (this.options.font.size ?? 11) + 2, 600)
+        : undefined;
+      const emptySubFont = this.options.font
+        ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 400)
+        : undefined;
+      EmptyState.render(
+        seriesCtx,
+        this.options.emptyState,
+        this.width,
+        this.height,
+        effPadding,
+        'funnel',
+        emptyFont,
+        emptySubFont
+      );
+      return;
+    }
+
     const selOpts = normalizeSelectionOptions(this.options.selection);
     const activeSelectedIdx =
       this.selectedIndex !== null && this.selectedIndex >= 0 && this.selectedIndex < activeData.length
@@ -546,28 +574,46 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
     });
 
     const effPadding = this.getEffectivePadding(svgW, svgH);
-    const exportStages = this.funnelSeries.calculateStages(
-      activeData,
-      svgW,
-      svgH,
-      effPadding,
-      1
-    );
-
     const defs: string[] = [];
     const body: string[] = [];
 
-    const selOpts = normalizeSelectionOptions(this.options.selection);
-    const activeSelectedIdx =
-      this.selectedIndex !== null && this.selectedIndex >= 0 && this.selectedIndex < exportStages.length
-        ? this.selectedIndex
-        : null;
-    const funnelSvg = this.funnelSeries.toSvgElements(
-      exportStages,
-      activeSelectedIdx,
-      selOpts.dimOpacity
-    );
-    if (funnelSvg) body.push(funnelSvg);
+    if (activeData.length === 0 && normalizeEmptyStateOptions(this.options.emptyState).enabled) {
+      const emptyFont = this.options.font
+        ? buildCssFontString(this.options.font, (this.options.font.size ?? 11) + 2, 600)
+        : undefined;
+      const emptySubFont = this.options.font
+        ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 400)
+        : undefined;
+      const emptySvg = buildSvgEmptyStateGroup(
+        this.options.emptyState,
+        svgW,
+        svgH,
+        effPadding,
+        'funnel',
+        emptyFont,
+        emptySubFont
+      );
+      if (emptySvg) body.push(emptySvg);
+    } else {
+      const exportStages = this.funnelSeries.calculateStages(
+        activeData,
+        svgW,
+        svgH,
+        effPadding,
+        1
+      );
+      const selOpts = normalizeSelectionOptions(this.options.selection);
+      const activeSelectedIdx =
+        this.selectedIndex !== null && this.selectedIndex >= 0 && this.selectedIndex < exportStages.length
+          ? this.selectedIndex
+          : null;
+      const funnelSvg = this.funnelSeries.toSvgElements(
+        exportStages,
+        activeSelectedIdx,
+        selOpts.dimOpacity
+      );
+      if (funnelSvg) body.push(funnelSvg);
+    }
 
     if (exportOptions?.includeLegend !== false && this.legend.isVisible()) {
       const legendSvg = buildSvgLegendGroup(

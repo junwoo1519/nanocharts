@@ -862,6 +862,40 @@ export interface SelectionOptions {
 }
 
 /**
+ * 빈 데이터 상태(Empty State) 선언적 렌더링 옵션 (5종 차트 공통)
+ * - 데이터가 비어 있거나(`[]`) 범례 토글로 모든 항목이 숨겨졌을 때 차트 내부에 안내 문구와 가이드 배경을 표시합니다.
+ *
+ * @example
+ * ```ts
+ * emptyState: {
+ *   text: '표시할 데이터가 없습니다',
+ *   subtext: '필터 조건을 변경해 보세요',
+ *   showGrid: true,
+ * }
+ * ```
+ */
+export interface EmptyStateOptions {
+  /** 빈 상태 안내 표시 여부 (기본값: `true` — `emptyState: true` / 문자열 / 객체 전달 시 활성화) */
+  enabled?: boolean;
+  /** 중앙 메인 안내 문구 (기본값: `'표시할 데이터가 없습니다'`) */
+  text?: string;
+  /** 메인 문구 하단 보조 안내 문구 (선택) */
+  subtext?: string;
+  /** 메인 안내 문구 색상 (Hex/RGB/`var(--token)`, 기본값: `'var(--on-surface)'`) */
+  color?: string;
+  /** 보조 안내 문구 색상 (Hex/RGB/`var(--token)`, 기본값: `'var(--on-surface-mid)'`) */
+  subtextColor?: string;
+  /** 메인 안내 문구 CSS 폰트 문자열 (미지정 시 차트 전역 `font` 계승) */
+  font?: string;
+  /** 보조 안내 문구 CSS 폰트 문자열 */
+  subtextFont?: string;
+  /** 빈 상태에서도 은은한 가이드 격자/링/단계를 함께 표시할지 여부 (기본값: `true`) */
+  showGrid?: boolean;
+  /** 가이드 선/도형 색상 (Hex/RGB/`var(--token)`, 기본값: `'var(--outline)'`) */
+  guideColor?: string;
+}
+
+/**
  * 프로그래매틱 하이라이트(`chart.highlight(...)`) 옵션
  */
 export interface HighlightOptions {
@@ -907,6 +941,8 @@ export interface BarChartOptions {
   animation?: boolean | AnimationOptions;
   /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
   selection?: boolean | SelectionOptions;
+  /** 빈 데이터 상태 선언적 렌더링 옵션 (`true`, 안내 문구 문자열, 또는 상세 설정 객체) */
+  emptyState?: boolean | string | EmptyStateOptions;
   /** 마우스 휠 줌 옵션 */
   zoom?: {
     /** 줌 활성화 여부 (기본값: true) */
@@ -1095,6 +1131,8 @@ export interface PieChartOptions {
   animation?: boolean | AnimationOptions;
   /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
   selection?: boolean | SelectionOptions;
+  /** 빈 데이터 상태 선언적 렌더링 옵션 (`true`, 안내 문구 문자열, 또는 상세 설정 객체) */
+  emptyState?: boolean | string | EmptyStateOptions;
 }
 
 /**
@@ -1145,6 +1183,8 @@ export interface DonutChartOptions {
   animation?: boolean | AnimationOptions;
   /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
   selection?: boolean | SelectionOptions;
+  /** 빈 데이터 상태 선언적 렌더링 옵션 (`true`, 안내 문구 문자열, 또는 상세 설정 객체) */
+  emptyState?: boolean | string | EmptyStateOptions;
 }
 
 // ==========================================
@@ -1352,6 +1392,8 @@ export interface LineChartOptions {
   animation?: boolean | AnimationOptions;
   /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
   selection?: boolean | SelectionOptions;
+  /** 빈 데이터 상태 선언적 렌더링 옵션 (`true`, 안내 문구 문자열, 또는 상세 설정 객체) */
+  emptyState?: boolean | string | EmptyStateOptions;
   /**
    * 대용량 데이터 렌더링 최적화를 위한 LTTB 다운샘플링 임계치
    * - 화면 내 포인트 개수가 `samplingThreshold`를 초과하면 시각적 형태를 보존하면서 샘플링하여 60fps를 보장합니다.
@@ -1515,6 +1557,8 @@ export interface FunnelChartOptions {
   animation?: boolean | AnimationOptions;
   /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
   selection?: boolean | SelectionOptions;
+  /** 빈 데이터 상태 선언적 렌더링 옵션 (`true`, 안내 문구 문자열, 또는 상세 설정 객체) */
+  emptyState?: boolean | string | EmptyStateOptions;
 }
 
 

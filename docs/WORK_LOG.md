@@ -24,6 +24,22 @@
 
 ---
 
+## [2026-12-16 13:26] 빈 데이터 상태(`emptyState`) 선언적 렌더링 구현 (전체 5종 차트 · SVG · Figma 플러그인 통합)
+
+- **변경된 파일 목록:**
+  - 생성: `src/components/EmptyState.ts`
+  - 수정: `src/types/index.ts`, `src/utils/svg.ts`, `src/index.ts`, `src/core/Chart.ts`, `src/core/LineChart.ts`, `src/core/PieChart.ts`, `src/core/FunnelChart.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`, `src/components/EmptyState.ts`: 5종 차트 공통 `EmptyStateOptions` (`enabled`, `text`, `subtext`, `color`, `subtextColor`, `font`, `subtextFont`, `showGrid`, `guideColor`) 및 `boolean | string | EmptyStateOptions` 단축 문법을 추가하고, 차트 유형별(`cartesian` 격자, `circular` 원형 링, `funnel` 단계 가이드) 은은한 가이드 + 중앙 안내 문구 Canvas 2D 렌더러(`EmptyState.render`)를 구현함.
+  - `src/utils/svg.ts`: `buildSvgEmptyStateGroup()`을 추가해 `<g id="Empty State">` 순수 벡터 SVG 직렬화를 지원함.
+  - `src/core/Chart.ts`, `src/core/LineChart.ts`, `src/core/PieChart.ts` (`DonutChart` 상속), `src/core/FunnelChart.ts`: 빈 데이터(`[]`) 또는 범례 전체 비활성화 시 `emptyState` 활성화 상태이면 Canvas와 `toSVG()` 모두 빈 상태 화면을 선언적으로 렌더링하도록 연동함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 섹션 05에 `빈 데이터 상태 (Empty State)` 컨트롤(활성화 토글, 메인/보조 문구, 가이드 배경, 빈 상태 미리보기)을 추가해 샘플 데이터를 지우지 않고도 빈 상태 디자인 시안을 즉시 미리보기·Figma 벡터 삽입할 수 있도록 구현하고, 코드 내보내기·Dev Mode 코드젠·저장 상태 복원·리사이즈 중앙 Pin 제약을 동기화함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
 ## [2026-12-16 13:15] 클릭 선택(`click`/`select`) · 비선택 디밍 및 프로그래매틱 하이라이트 API 구현 (전체 5종 차트 · SVG · Figma 플러그인 통합)
 
 - **변경된 파일 목록:**

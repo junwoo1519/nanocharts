@@ -14,6 +14,7 @@ import type {
   BorderRadius,
   ColorStyle,
   DataItem,
+  EmptyStateOptions,
   GradientConfig,
   GridOptions,
   LegendItem,
@@ -26,6 +27,10 @@ import { BandScale } from '../scale/BandScale';
 import { LinearScale } from '../scale/LinearScale';
 import { resolveGridLineDash } from '../components/Grid';
 import { normalizeAxisTickCount, normalizeAxisTitle } from '../components/Axis';
+import {
+  EmptyStateChartKind,
+  normalizeEmptyStateOptions,
+} from '../components/EmptyState';
 import {
   normalizeAnnotationLabel,
   resolveAnnotationDash,
@@ -1377,6 +1382,104 @@ export function buildSvgLegendGroup(
   }
 
   return `<g id="Legend">\n    ${els.join('\n    ')}\n  </g>`;
+}
+
+/**
+ * 빈 데이터 상태(Empty State)를 피그마 호환 `<g id="Empty State">` 벡터 그룹으로 변환합니다.
+ */
+export function buildSvgEmptyStateGroup(
+  options: boolean | string | EmptyStateOptions | undefined,
+  width: number,
+  height: number,
+  padding: Padding,
+  chartKind: EmptyStateChartKind = 'cartesian',
+  defaultFont?: string,
+  defaultSubFont?: string
+): string {
+  const norm = normalizeEmptyStateOptions(options);
+  if (!norm.enabled || width <= 0 || height <= 0) return '';
+
+  const plotLeft = padding.left;
+  const plotRight = Math.max(plotLeft + 20, width - padding.right);
+  const plotTop = padding.top;
+  const plotBottom = Math.max(plotTop + 20, height - padding.bottom);
+  const plotW = plotRight - plotLeft;
+  const plotH = plotBottom - plotTop;
+  const centerX = plotLeft + plotW / 2;
+  const centerY = plotTop + plotH / 2;
+
+  const els: string[] = [];
+
+  if (norm.showGrid && plotW >= 40 && plotH >= 40) {
+    const parsedGuide = parseSvgColor(norm.guideColor);
+    if (chartKind === 'cartesian') {
+      const lineOp = fmt(parsedGuide.opacity * 0.55);
+      const lineCount = 4;
+      for (let i = 0; i < lineCount; i++) {
+        const y = Math.round(plotTop + plotH * (i / lineCount)) + 0.5;
+        els.push(
+          `<line id="Empty Guide Line (${i})" x1="${fmt(plotLeft)}" y1="${fmt(y)}" x2="${fmt(plotRight)}" y2="${fmt(y)}" stroke="${escapeXml(parsedGuide.color)}" stroke-opacity="${lineOp}" stroke-width="1" stroke-dasharray="4 4" />`
+        );
+      }
+      const baseY = Math.round(plotBottom) + 0.5;
+      els.push(
+        `<line id="Empty Guide Baseline" x1="${fmt(plotLeft)}" y1="${fmt(baseY)}" x2="${fmt(plotRight)}" y2="${fmt(baseY)}" stroke="${escapeXml(parsedGuide.color)}" stroke-opacity="${fmt(parsedGuide.opacity * 0.75)}" stroke-width="1" />`
+      );
+    } else if (chartKind === 'circular') {
+      const radius = Math.max(24, Math.min(plotW, plotH) * 0.36);
+      els.push(
+        `<circle id="Empty Guide Ring" cx="${fmt(centerX)}" cy="${fmt(centerY)}" r="${fmt(radius)}" fill="none" stroke="${escapeXml(parsedGuide.color)}" stroke-opacity="${fmt(parsedGuide.opacity * 0.5)}" stroke-width="1.5" stroke-dasharray="5 5" />`
+      );
+    } else if (chartKind === 'funnel') {
+      const ratios = [0.76, 0.54, 0.34];
+      const barH = Math.min(26, Math.max(14, (plotH - 24) / 4));
+      const gap = 8;
+      const totalH = ratios.length * barH + (ratios.length - 1) * gap;
+      const startY = centerY - totalH / 2;
+      for (let i = 0; i < ratios.length; i++) {
+        const bw = plotW * ratios[i];
+        const bx = centerX - bw / 2;
+        const by = startY + i * (barH + gap);
+        els.push(
+          `<rect id="Empty Guide Stage (${i + 1})" x="${fmt(bx)}" y="${fmt(by)}" width="${fmt(bw)}" height="${fmt(barH)}" rx="6" ry="6" fill="none" stroke="${escapeXml(parsedGuide.color)}" stroke-opacity="${fmt(parsedGuide.opacity * 0.45)}" stroke-width="1" stroke-dasharray="4 4" />`
+        );
+      }
+    }
+  }
+
+  const mainFont = norm.font || defaultFont || '600 13px Pretendard, Inter, sans-serif';
+  const subFont = norm.subtextFont || defaultSubFont || '400 11px Pretendard, Inter, sans-serif';
+  const hasSub = Boolean(norm.subtext);
+
+  els.push(
+    svgTextElement({
+      id: 'Empty State Title',
+      x: centerX,
+      y: hasSub ? centerY - 9 : centerY,
+      text: norm.text,
+      font: mainFont,
+      fill: norm.color,
+      align: 'center',
+      baseline: 'middle',
+    })
+  );
+
+  if (hasSub) {
+    els.push(
+      svgTextElement({
+        id: 'Empty State Subtitle',
+        x: centerX,
+        y: centerY + 11,
+        text: norm.subtext,
+        font: subFont,
+        fill: norm.subtextColor,
+        align: 'center',
+        baseline: 'middle',
+      })
+    );
+  }
+
+  return `<g id="Empty State">\n    ${els.join('\n    ')}\n  </g>`;
 }
 
 /**

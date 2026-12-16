@@ -407,6 +407,11 @@ function generateDevModeCodeBlocks(
     selectionEnabled: false,
     selectedIndex: '',
     selectionDimOpacity: 0.28,
+    emptyStateEnabled: false,
+    emptyStateText: '표시할 데이터가 없습니다',
+    emptyStateSubtext: '필터 조건을 변경해 보세요',
+    emptyStateShowGrid: true,
+    emptyStatePreview: true,
     funnelDirection: 'vertical',
     funnelShape: 'trapezoid',
     funnelGap: 4,
@@ -586,6 +591,14 @@ function generateDevModeCodeBlocks(
     const dimVal = state.selectionDimOpacity ?? 0.28;
     const selIdxLine = Number.isFinite(selIdx) && selIdx >= 0 ? `\n    selectedIndex: ${selIdx},` : '';
     optionsLines.push(`  selection: {\n    enabled: true,\n    dimOpacity: ${dimVal},${selIdxLine}\n  },`);
+  }
+  if (state.emptyStateEnabled) {
+    const mainTxt = String(state.emptyStateText || '').trim() || '표시할 데이터가 없습니다';
+    const subTxt = String(state.emptyStateSubtext || '').trim();
+    const subLine = subTxt ? `\n    subtext: ${JSON.stringify(subTxt)},` : '';
+    optionsLines.push(
+      `  emptyState: {\n    text: ${JSON.stringify(mainTxt)},${subLine}\n    color: '${strongTextToken}',\n    subtextColor: '${labelToken}',\n    showGrid: ${state.emptyStateShowGrid !== false},\n    guideColor: '${gridToken}',\n  },`
+    );
   }
 
   const labelOffsetVal = state.labelOffset ?? 8;
@@ -2267,7 +2280,17 @@ function buildResponsiveFigmaLayout(
             lname.startsWith('Point:') ||
             lname.startsWith('Ref Label Bg:')
           ) {
-            appendPinnedNode(subFrame, leaf, lx, ly, 'SCALE', 'SCALE', 'CENTER', 'CENTER');
+            const isEmptyTitle = lname === 'Empty State Title' || lname === 'Empty State Subtitle';
+            appendPinnedNode(
+              subFrame,
+              leaf,
+              lx,
+              ly,
+              isEmptyTitle ? 'CENTER' : 'SCALE',
+              isEmptyTitle ? 'CENTER' : 'SCALE',
+              'CENTER',
+              'CENTER'
+            );
           } else {
             subFrame.appendChild(leaf);
             leaf.x = lx;
@@ -2277,6 +2300,8 @@ function buildResponsiveFigmaLayout(
                 leaf.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
               } else if (
                 lname.startsWith('Grid Line (') ||
+                lname.startsWith('Empty Guide Line (') ||
+                lname === 'Empty Guide Baseline' ||
                 lname.startsWith('Ref Line (Y:') ||
                 lname.startsWith('Ref Band (Y:')
               ) {

@@ -13,7 +13,7 @@ src/
 ├── core/                   # 오케스트레이터 & 인프라 (Chart, LineChart, PieChart, DonutChart, FunnelChart, LayerManager, Animator, EventEmitter)
 ├── scale/                  # 데이터 ↔ 픽셀 좌표 변환 엔진 (Scale, LinearScale, BandScale)
 ├── series/                 # 순수 Canvas 2D 도형 및 SVG 직렬화 렌더러 (BarSeries, LineSeries, PieSeries, FunnelSeries)
-├── components/             # 보조 시각화 및 DOM 인터랙션 컴포넌트 (Axis, Grid, Annotations, Tooltip, Legend)
+├── components/             # 보조 시각화 및 DOM 인터랙션 컴포넌트 (Axis, Grid, Annotations, EmptyState, Tooltip, Legend)
 └── utils/                  # 드로잉(canvas), 디자인 토큰(tokens), 반응형(responsive), 선택/동기화(selection), SVG 직렬화(svg)
 ```
 
@@ -58,7 +58,7 @@ flowchart LR
    - 모든 차트에서 호버 변경 시 `Legend.setHoveredKey()`, `Tooltip.show()`/`showMulti()`, `EventEmitter.emit('hover', ...)`가 양방향 동기화됩니다.
    - 모든 차트는 `click` / `select` 이벤트, `setSelected()` / `getSelected()`, `highlight()` / `clearHighlight()` 및 `syncChartHighlights()` 다중 차트 호버 동기화를 제공합니다. `BarChart`/`LineChart`는 드래그 팬(`> 4px`) 직후 오클릭을 자동 억제합니다.
 5. **SVG 벡터 추출 (`toSVG`)**
-   - 현재 활성 데이터와 `getEffectivePadding(svgW, svgH)`를 기준으로 `Grid`, `Annotations (Back)`, `Axes`, `Series`, `Annotations (Front)`, `Legend`의 SVG 그룹을 조합해 `wrapSvgDocument()`로 반환합니다. `BarChart`/`LineChart`는 추출 직후 원래 캔버스 스케일 범위를 `syncScaleRanges()`로 복원합니다.
+   - 현재 활성 데이터와 `getEffectivePadding(svgW, svgH)`를 기준으로 `Grid`, `Annotations (Back)`, `Axes`, `Series`, `Annotations (Front)`, `Legend`의 SVG 그룹을 조합해 `wrapSvgDocument()`로 반환합니다. 활성 데이터가 비어 있고 `emptyState`가 활성화된 경우 `<g id="Empty State">` 벡터 그룹으로 자동 전환됩니다. `BarChart`/`LineChart`는 추출 직후 원래 캔버스 스케일 범위를 `syncScaleRanges()`로 복원합니다.
 
 ---
 

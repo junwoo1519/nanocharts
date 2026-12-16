@@ -1,4 +1,4 @@
-const NANOCHARTS_BUILD_META = {"version":"0.1.26","buildId":"0.1.26-1797394739562","buildTime":1797394739562,"builtAt":"2026-12-16T04:18:59.562Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
+const NANOCHARTS_BUILD_META = {"version":"0.1.26","buildId":"0.1.26-1797395086584","buildTime":1797395086584,"builtAt":"2026-12-16T04:24:46.584Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
 /**
  * @fileoverview NanoCharts Figma Plugin Sandbox Controller (code.ts)
  *
@@ -323,7 +323,7 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     const liveW = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.width) || rawState.exportW || 640);
     const liveH = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.height) || rawState.exportH || 400);
-    const state = Object.assign(Object.assign({ chartType: 'bar', barOrientation: 'vertical', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, selectionEnabled: false, selectedIndex: '', selectionDimOpacity: 0.28, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
+    const state = Object.assign(Object.assign({ chartType: 'bar', barOrientation: 'vertical', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, selectionEnabled: false, selectedIndex: '', selectionDimOpacity: 0.28, emptyStateEnabled: false, emptyStateText: '표시할 데이터가 없습니다', emptyStateSubtext: '필터 조건을 변경해 보세요', emptyStateShowGrid: true, emptyStatePreview: true, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
     const { xLabels, singleData, multiSeries } = parseSavedDataForCodegen(state);
     const tokenList = state.theme === 'custom' && state.customTokens
         ? String(state.customTokens)
@@ -443,6 +443,12 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         const dimVal = (_c = state.selectionDimOpacity) !== null && _c !== void 0 ? _c : 0.28;
         const selIdxLine = Number.isFinite(selIdx) && selIdx >= 0 ? `\n    selectedIndex: ${selIdx},` : '';
         optionsLines.push(`  selection: {\n    enabled: true,\n    dimOpacity: ${dimVal},${selIdxLine}\n  },`);
+    }
+    if (state.emptyStateEnabled) {
+        const mainTxt = String(state.emptyStateText || '').trim() || '표시할 데이터가 없습니다';
+        const subTxt = String(state.emptyStateSubtext || '').trim();
+        const subLine = subTxt ? `\n    subtext: ${JSON.stringify(subTxt)},` : '';
+        optionsLines.push(`  emptyState: {\n    text: ${JSON.stringify(mainTxt)},${subLine}\n    color: '${strongTextToken}',\n    subtextColor: '${labelToken}',\n    showGrid: ${state.emptyStateShowGrid !== false},\n    guideColor: '${gridToken}',\n  },`);
     }
     const labelOffsetVal = (_d = state.labelOffset) !== null && _d !== void 0 ? _d : 8;
     if (state.chartType === 'bar') {
@@ -1889,7 +1895,8 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                         leaf.type === 'ELLIPSE' ||
                         lname.startsWith('Point:') ||
                         lname.startsWith('Ref Label Bg:')) {
-                        appendPinnedNode(subFrame, leaf, lx, ly, 'SCALE', 'SCALE', 'CENTER', 'CENTER');
+                        const isEmptyTitle = lname === 'Empty State Title' || lname === 'Empty State Subtitle';
+                        appendPinnedNode(subFrame, leaf, lx, ly, isEmptyTitle ? 'CENTER' : 'SCALE', isEmptyTitle ? 'CENTER' : 'SCALE', 'CENTER', 'CENTER');
                     }
                     else {
                         subFrame.appendChild(leaf);
@@ -1900,6 +1907,8 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                                 leaf.constraints = { horizontal: 'STRETCH', vertical: 'STRETCH' };
                             }
                             else if (lname.startsWith('Grid Line (') ||
+                                lname.startsWith('Empty Guide Line (') ||
+                                lname === 'Empty Guide Baseline' ||
                                 lname.startsWith('Ref Line (Y:') ||
                                 lname.startsWith('Ref Band (Y:')) {
                                 leaf.constraints = { horizontal: 'STRETCH', vertical: 'SCALE' };

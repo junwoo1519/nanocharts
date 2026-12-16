@@ -25,8 +25,9 @@ import { EventEmitter } from './EventEmitter';
 import { Animator } from './Animator';
 import { Tooltip } from '../components/Tooltip';
 import { Legend } from '../components/Legend';
+import { EmptyState, normalizeEmptyStateOptions } from '../components/EmptyState';
 import { PieSeries } from '../series/PieSeries';
-import { buildSvgLegendGroup, wrapSvgDocument } from '../utils/svg';
+import { buildSvgEmptyStateGroup, buildSvgLegendGroup, wrapSvgDocument } from '../utils/svg';
 import {
   normalizeResponsiveOptions,
   resolveContainerDimensions,
@@ -267,6 +268,34 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
 
     // 조각 기하학 수치 재계산
     const effectivePadding = this.getEffectivePadding(this.width, this.height);
+    if (activeData.length === 0 && normalizeEmptyStateOptions(this.options.emptyState).enabled) {
+      this.stopHoverTransition();
+      this.animator.cancel();
+      this.slices = [];
+      this.hoverRatios = [];
+      this.layerManager.clear('background');
+      this.layerManager.clear('series');
+      this.layerManager.clear('interaction');
+      this.tooltip.hide();
+      const emptyFont = this.options.font
+        ? buildCssFontString(this.options.font, (this.options.font.size ?? 11) + 2, 600)
+        : undefined;
+      const emptySubFont = this.options.font
+        ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 400)
+        : undefined;
+      EmptyState.render(
+        this.layerManager.getContext('series'),
+        this.options.emptyState,
+        this.width,
+        this.height,
+        effectivePadding,
+        'circular',
+        emptyFont,
+        emptySubFont
+      );
+      return;
+    }
+
     this.slices = this.pieSeries.calculateSlices(
       activeData,
       this.width,
@@ -675,6 +704,9 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
         this.selectedIndex = null;
       }
     }
+    if (options.emptyState !== undefined) {
+      this.options.emptyState = options.emptyState;
+    }
     if (hasNewData || options.pie || options.legend !== undefined) {
       this.syncLegend();
     }
@@ -706,19 +738,38 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
     });
 
     const effectivePadding = this.getEffectivePadding(svgW, svgH);
-    const slices = this.pieSeries.calculateSlices(activeData, svgW, svgH, effectivePadding);
     const body: string[] = [];
 
-    const selOpts = normalizeSelectionOptions(this.options.selection);
-    const activeSelectedIdx =
-      this.selectedIndex !== null &&
-      this.selectedIndex >= 0 &&
-      this.selectedIndex < slices.length &&
-      !slices[this.selectedIndex]?.isTrack
-        ? this.selectedIndex
-        : null;
-    const pieSvg = this.pieSeries.toSvgElements(slices, activeSelectedIdx, selOpts.dimOpacity);
-    if (pieSvg) body.push(pieSvg);
+    if (activeData.length === 0 && normalizeEmptyStateOptions(this.options.emptyState).enabled) {
+      const emptyFont = this.options.font
+        ? buildCssFontString(this.options.font, (this.options.font.size ?? 11) + 2, 600)
+        : undefined;
+      const emptySubFont = this.options.font
+        ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 400)
+        : undefined;
+      const emptySvg = buildSvgEmptyStateGroup(
+        this.options.emptyState,
+        svgW,
+        svgH,
+        effectivePadding,
+        'circular',
+        emptyFont,
+        emptySubFont
+      );
+      if (emptySvg) body.push(emptySvg);
+    } else {
+      const slices = this.pieSeries.calculateSlices(activeData, svgW, svgH, effectivePadding);
+      const selOpts = normalizeSelectionOptions(this.options.selection);
+      const activeSelectedIdx =
+        this.selectedIndex !== null &&
+        this.selectedIndex >= 0 &&
+        this.selectedIndex < slices.length &&
+        !slices[this.selectedIndex]?.isTrack
+          ? this.selectedIndex
+          : null;
+      const pieSvg = this.pieSeries.toSvgElements(slices, activeSelectedIdx, selOpts.dimOpacity);
+      if (pieSvg) body.push(pieSvg);
+    }
 
     if (exportOptions?.includeLegend !== false && this.legend.isVisible()) {
       const legendSvg = buildSvgLegendGroup(

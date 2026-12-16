@@ -22,6 +22,8 @@ export { FunnelSeries } from './series/FunnelSeries';
 export { Axis, applyYAxisDomain, normalizeAxisTickCount, normalizeAxisTitle } from './components/Axis';
 export { Grid, resolveGridLineDash } from './components/Grid';
 export { Annotations, resolveAnnotationDash, collectAnnotationYBounds } from './components/Annotations';
+export { EmptyState, normalizeEmptyStateOptions } from './components/EmptyState';
+export type { EmptyStateChartKind, NormalizedEmptyStateOptions } from './components/EmptyState';
 export { Tooltip } from './components/Tooltip';
 export { Legend, parseLegendAnchor } from './components/Legend';
 export * from './types';

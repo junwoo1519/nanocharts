@@ -12,6 +12,7 @@
 | `PieSeries` | `data.length === 0`이고 `maxValue`도 없으면 `calculateSlices()`가 `[]` 반환. `render()`·`toSvgElements()`·`handleHover()`는 `slices.length === 0`일 때 즉시 return. |
 | `FunnelSeries` | `data.length === 0`이면 `calculateStages()`가 `[]` 반환, `render()`·`toSvgElements()` 즉시 return. |
 | `Legend` | 활성 아이템이 `0`개이면 `display: none` 처리 및 `getReservedPadding()`이 `{}` 반환. |
+| `EmptyState` | 전체 5종 차트에서 `data: []`이거나 범례 토글로 모든 항목이 비활성화되었을 때 `emptyState`가 켜져 있으면 진행 중인 애니메이션·툴팁·오버레이를 정리하고 차트 유형별 가이드(`cartesian` 격자 / `circular` 링 / `funnel` 단계)와 중앙 안내 문구를 Canvas 및 `toSVG()`에 안전하게 렌더링. `emptyState` 미지정 시 기존 빈 캔버스 동작 100% 하위 호환 유지. |
 | 줌/팬 (`BarChart`, `LineChart`) | `totalCount === 0` 또는 `step <= 0`이면 `handleZoom()`·`handlePan()` 즉시 return. |
 
 ---

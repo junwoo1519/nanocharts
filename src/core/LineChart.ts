@@ -31,6 +31,7 @@ import { LinearScale } from '../scale/LinearScale';
 import { BandScale } from '../scale/BandScale';
 import { Grid } from '../components/Grid';
 import { Annotations, collectAnnotationYBounds } from '../components/Annotations';
+import { EmptyState, normalizeEmptyStateOptions } from '../components/EmptyState';
 import { Axis, applyYAxisDomain, normalizeAxisTitle } from '../components/Axis';
 import { Tooltip } from '../components/Tooltip';
 import { Legend } from '../components/Legend';
@@ -39,6 +40,7 @@ import { DEFAULT_PALETTE } from '../series/PieSeries';
 import {
   buildSvgAnnotationsGroup,
   buildSvgAxesGroups,
+  buildSvgEmptyStateGroup,
   buildSvgGridGroup,
   buildSvgLegendGroup,
   wrapSvgDocument,
@@ -584,6 +586,34 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
 
     const effPadding = this.getEffectivePadding();
     const isMulti = this.isMultiSeries();
+    const isEmpty = isMulti
+      ? this.activeSeries.length === 0 || this.activeData.length === 0
+      : this.activeData.length === 0;
+
+    if (isEmpty && normalizeEmptyStateOptions(this.options.emptyState).enabled) {
+      this.animator.cancel();
+      this.layerManager.clear('background');
+      this.layerManager.clear('series');
+      this.layerManager.clear('interaction');
+      this.tooltip.hide();
+      const emptyFont = this.options.font
+        ? buildCssFontString(this.options.font, (this.options.font.size ?? 11) + 2, 600)
+        : undefined;
+      const emptySubFont = this.options.font
+        ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 400)
+        : undefined;
+      EmptyState.render(
+        this.layerManager.getContext('background'),
+        this.options.emptyState,
+        this.width,
+        this.height,
+        effPadding,
+        'cartesian',
+        emptyFont,
+        emptySubFont
+      );
+      return;
+    }
 
     // 1. Background 레이어: 격자선 및 축 렌더링
     const bgCtx = this.layerManager.getContext('background');
@@ -1412,6 +1442,9 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
     if (options.annotations !== undefined) {
       this.options.annotations = options.annotations;
     }
+    if (options.emptyState !== undefined) {
+      this.options.emptyState = options.emptyState;
+    }
     if (options.grid) this.options.grid = options.grid;
     if (options.xAxis) this.options.xAxis = options.xAxis;
     if (options.yAxis) this.options.yAxis = options.yAxis;
@@ -1461,6 +1494,48 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
 
     const defs: string[] = [];
     const body: string[] = [];
+    const isEmpty = this.isMultiSeries()
+      ? this.activeSeries.length === 0 || this.activeData.length === 0
+      : this.activeData.length === 0;
+
+    if (isEmpty && normalizeEmptyStateOptions(this.options.emptyState).enabled) {
+      const emptyFont = this.options.font
+        ? buildCssFontString(this.options.font, (this.options.font.size ?? 11) + 2, 600)
+        : undefined;
+      const emptySubFont = this.options.font
+        ? buildCssFontString(this.options.font, this.options.font.size ?? 11, 400)
+        : undefined;
+      const emptySvg = buildSvgEmptyStateGroup(
+        this.options.emptyState,
+        svgW,
+        svgH,
+        effPadding,
+        'cartesian',
+        emptyFont,
+        emptySubFont
+      );
+      if (emptySvg) body.push(emptySvg);
+
+      if (exportOptions?.includeLegend !== false && this.legend.isVisible()) {
+        const legendSvg = buildSvgLegendGroup(
+          this.legend.getItems(),
+          this.legend.getOptions(),
+          svgW,
+          svgH
+        );
+        if (legendSvg) body.push(legendSvg);
+      }
+
+      this.syncScaleRanges();
+      return wrapSvgDocument({
+        width: svgW,
+        height: svgH,
+        defs,
+        body,
+        backgroundColor: exportOptions?.backgroundColor,
+        backgroundRadius: exportOptions?.backgroundRadius,
+      });
+    }
 
     const axisFont = this.options.font ? buildCssFontString(this.options.font, 11, 500) : undefined;
     const annotationFont = this.options.font

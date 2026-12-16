@@ -1384,6 +1384,29 @@
               </div>
             </div>
           </div>
+
+          <div class="sub-group-label">빈 데이터 상태 (Empty State)</div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-empty-state" /> 빈 데이터 상태 (Empty State) 활성화
+          </label>
+          <div id="empty-state-fields" style="display:none;flex-direction:column;gap:8px;">
+            <div class="field">
+              <label>메인 안내 문구</label>
+              <input type="text" id="empty-text-input" value="표시할 데이터가 없습니다" placeholder="예: 표시할 데이터가 없습니다" />
+            </div>
+            <div class="field">
+              <label>보조 안내 문구 (선택)</label>
+              <input type="text" id="empty-subtext-input" value="필터 조건을 변경해 보세요" placeholder="예: 필터 조건을 변경해 보세요" />
+            </div>
+            <div class="row-2">
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-empty-guide" checked /> 가이드 배경
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-empty-preview" checked /> 빈 상태 미리보기
+              </label>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1770,6 +1793,11 @@
       selectionEnabled: false,
       selectedIndex: '',
       selectionDimOpacity: 0.28,
+      emptyStateEnabled: false,
+      emptyStateText: '표시할 데이터가 없습니다',
+      emptyStateSubtext: '필터 조건을 변경해 보세요',
+      emptyStateShowGrid: true,
+      emptyStatePreview: true,
       funnelDirection: 'vertical',
       funnelShape: 'trapezoid',
       funnelGap: 4,
@@ -2245,10 +2273,12 @@
       const refLineFieldsEl = document.getElementById('ref-line-fields');
       const refBandFieldsEl = document.getElementById('ref-band-fields');
       const selectionFieldsEl = document.getElementById('selection-fields');
+      const emptyStateFieldsEl = document.getElementById('empty-state-fields');
       const refLineValLbl = document.getElementById('ref-line-value-label');
       if (refLineFieldsEl) refLineFieldsEl.style.display = state.refLineEnabled ? 'flex' : 'none';
       if (refBandFieldsEl) refBandFieldsEl.style.display = state.refBandEnabled ? 'flex' : 'none';
       if (selectionFieldsEl) selectionFieldsEl.style.display = state.selectionEnabled ? 'flex' : 'none';
+      if (emptyStateFieldsEl) emptyStateFieldsEl.style.display = state.emptyStateEnabled ? 'flex' : 'none';
       if (refLineValLbl) {
         refLineValLbl.innerText = state.refLineAxis === 'x' ? '기준 라벨/인덱스 (X)' : '기준 수치 (Y)';
       }
@@ -2531,6 +2561,20 @@
             selectedIndex: Number.isFinite(parsedSelIdx) && parsedSelIdx >= 0 ? parsedSelIdx : null,
           }
         : undefined;
+      const forceEmptyPreview = Boolean(state.emptyStateEnabled && state.emptyStatePreview);
+      const emptyStateOpt = state.emptyStateEnabled
+        ? {
+            enabled: true,
+            text: (state.emptyStateText || '').trim() || '표시할 데이터가 없습니다',
+            subtext: (state.emptyStateSubtext || '').trim() || undefined,
+            color: strongTextHex,
+            subtextColor: labelHex,
+            showGrid: state.emptyStateShowGrid !== false,
+            guideColor: gridHex,
+          }
+        : undefined;
+      const previewSingleData = forceEmptyPreview ? [] : singleData;
+      const previewMultiSeries = forceEmptyPreview ? [] : multiSeries;
 
       if (state.chartType === 'bar') {
         const mode =
@@ -2543,13 +2587,14 @@
         const { xAxisOpt, yAxisOpt } = buildAxisOptions(labelHex, axisLineHex, mode === 'percent');
 
         activeChart = new BarChart(containerEl, {
-          data: isMulti ? undefined : singleData,
-          series: isMulti ? multiSeries : undefined,
-          xLabels: isMulti ? xLabels : undefined,
+          data: isMulti ? undefined : previewSingleData,
+          series: isMulti ? previewMultiSeries : undefined,
+          xLabels: isMulti && !forceEmptyPreview ? xLabels : undefined,
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
           selection: selectionOpt,
+          emptyState: emptyStateOpt,
           animation: animOpt,
           responsive: { enabled: true },
           bar: {
@@ -2577,14 +2622,15 @@
         const lineLabelPos = state.lineLabelPos || 'top-outside';
         const { xAxisOpt, yAxisOpt } = buildAxisOptions(labelHex, axisLineHex, false);
         activeChart = new LineChart(containerEl, {
-          data: isMulti ? undefined : singleData,
-          series: isMulti ? multiSeries : undefined,
-          xLabels: isMulti ? xLabels : undefined,
+          data: isMulti ? undefined : previewSingleData,
+          series: isMulti ? previewMultiSeries : undefined,
+          xLabels: isMulti && !forceEmptyPreview ? xLabels : undefined,
           stacked: isMulti && isStacked,
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
           selection: selectionOpt,
+          emptyState: emptyStateOpt,
           animation: animOpt,
           responsive: { enabled: true },
           line: {
@@ -2617,11 +2663,12 @@
       } else if (state.chartType === 'funnel') {
         const funnelLabelPos = state.funnelLabelPos || 'inside';
         activeChart = new FunnelChart(containerEl, {
-          data: singleData,
+          data: previewSingleData,
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
           selection: selectionOpt,
+          emptyState: emptyStateOpt,
           animation: animOpt,
           responsive: { enabled: true },
           funnel: {
@@ -2656,11 +2703,12 @@
               : 'surface/low';
         const trackHex = maxVal ? useTokenColor(resolvedTrackToken) : undefined;
         activeChart = new DonutChart(containerEl, {
-          data: singleData,
+          data: previewSingleData,
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
           selection: selectionOpt,
+          emptyState: emptyStateOpt,
           animation: animOpt,
           responsive: { enabled: true },
           donut: {
@@ -2706,11 +2754,12 @@
               : 'surface/low';
         const trackHex = maxVal ? useTokenColor(resolvedTrackToken) : undefined;
         activeChart = new PieChart(containerEl, {
-          data: singleData,
+          data: previewSingleData,
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
           selection: selectionOpt,
+          emptyState: emptyStateOpt,
           animation: animOpt,
           responsive: { enabled: true },
           pie: {
@@ -3133,6 +3182,31 @@
       renderPreview();
     });
 
+    document.getElementById('chk-empty-state').addEventListener('change', (e) => {
+      state.emptyStateEnabled = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('empty-text-input').addEventListener('input', (e) => {
+      state.emptyStateText = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('empty-subtext-input').addEventListener('input', (e) => {
+      state.emptyStateSubtext = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('chk-empty-guide').addEventListener('change', (e) => {
+      state.emptyStateShowGrid = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('chk-empty-preview').addEventListener('change', (e) => {
+      state.emptyStatePreview = e.target.checked;
+      renderPreview();
+    });
+
     document.getElementById('funnel-dir-select').addEventListener('change', (e) => {
       state.funnelDirection = e.target.value;
       renderPreview();
@@ -3521,6 +3595,14 @@
         const dimVal = state.selectionDimOpacity ?? 0.28;
         const selIdxLine = Number.isFinite(selIdx) && selIdx >= 0 ? `\n    selectedIndex: ${selIdx},` : '';
         optionsLines.push(`  selection: {\n    enabled: true,\n    dimOpacity: ${dimVal},${selIdxLine}\n  },`);
+      }
+      if (state.emptyStateEnabled) {
+        const mainTxt = (state.emptyStateText || '').trim() || '표시할 데이터가 없습니다';
+        const subTxt = (state.emptyStateSubtext || '').trim();
+        const subLine = subTxt ? `\n    subtext: ${JSON.stringify(subTxt)},` : '';
+        optionsLines.push(
+          `  emptyState: {\n    text: ${JSON.stringify(mainTxt)},${subLine}\n    color: '${strongTextToken}',\n    subtextColor: '${labelToken}',\n    showGrid: ${state.emptyStateShowGrid !== false},\n    guideColor: '${gridToken}',\n  },`
+        );
       }
 
       const labelOffsetVal = state.labelOffset ?? 8;
@@ -3974,6 +4056,16 @@
           const dimPct = Math.round(state.selectionDimOpacity * 100);
           document.getElementById('selection-dim-slider').value = dimPct;
           document.getElementById('selection-dim-txt').innerText = `${dimPct}%`;
+          state.emptyStateEnabled = Boolean(state.emptyStateEnabled);
+          state.emptyStateText = state.emptyStateText !== undefined ? String(state.emptyStateText) : '표시할 데이터가 없습니다';
+          state.emptyStateSubtext = state.emptyStateSubtext !== undefined ? String(state.emptyStateSubtext) : '필터 조건을 변경해 보세요';
+          state.emptyStateShowGrid = state.emptyStateShowGrid !== false;
+          state.emptyStatePreview = state.emptyStatePreview !== false;
+          document.getElementById('chk-empty-state').checked = state.emptyStateEnabled;
+          document.getElementById('empty-text-input').value = state.emptyStateText;
+          document.getElementById('empty-subtext-input').value = state.emptyStateSubtext;
+          document.getElementById('chk-empty-guide').checked = state.emptyStateShowGrid;
+          document.getElementById('chk-empty-preview').checked = state.emptyStatePreview;
           document.getElementById('funnel-dir-select').value = state.funnelDirection || 'vertical';
           document.getElementById('funnel-shape-select').value = state.funnelShape || 'trapezoid';
           const fGapIdx = Math.max(

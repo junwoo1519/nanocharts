@@ -56,6 +56,7 @@
 | `legend` | `boolean \| LegendOptions` | 차트별 상이 | 12방향 배치(`position`), `align`, `markerShape`, `interactive`, `fontSize`, `fontFamily`, `fontWeight`, `textColor`, `inactiveColor`, `maxItems`(`12`), `items`, `formatter`, `onClick`, `onHover` |
 | `animation` | `boolean \| AnimationOptions` | `{ enabled: true, duration: 650, easing: 'easeOutQuart' }` | 이징 프리셋(`linear`, `easeOutCubic`, `easeOutQuart`, `easeOutExpo`, `easeOutBack`) 또는 커스텀 함수 `(t: number) => number`, `onComplete` |
 | `selection` | `boolean \| SelectionOptions` | `false` | 클릭 선택 및 비선택 항목 디밍 (`enabled`, `dimOpacity`: 기본 `0.28`, `toggle`: 기본 `true`, `selectedIndex`, `selectedSeriesKey`, `onChange`). 선택 상태는 `toSVG()`에도 동일 반영 |
+| `emptyState` | `boolean \| string \| EmptyStateOptions` | `false` | 활성 데이터가 비어 있을 때(`[]` 또는 범례 전체 해제) 선언적 빈 상태 안내 렌더링 (`enabled`, `text`, `subtext`, `color`, `subtextColor`, `font`, `subtextFont`, `showGrid`: 기본 `true`, `guideColor`). Canvas 2D 및 `toSVG()` 동시 지원 |
 
 ### 축 및 그리드 공통 옵션 (`BarChart`, `LineChart`)
 
