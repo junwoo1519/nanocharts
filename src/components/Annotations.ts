@@ -230,7 +230,8 @@ export class Annotations {
     chartWidth: number,
     chartHeight: number,
     padding: Padding,
-    defaultFont?: string
+    defaultFont?: string,
+    horizontal: boolean = false
   ): void {
     if (!options) return;
 
@@ -241,7 +242,7 @@ export class Annotations {
     const plotLeft = padding.left;
     const plotRight = chartWidth - padding.right;
     const [yRangeBottom, yRangeTop] = yScale.range();
-    const plotTop = Math.min(yRangeTop, yRangeBottom);
+    const plotTop = horizontal ? padding.top : Math.min(yRangeTop, yRangeBottom);
     const plotBottom = Math.max(plotTop, chartHeight - padding.bottom);
     const plotW = Math.max(0, plotRight - plotLeft);
     const plotH = Math.max(0, plotBottom - plotTop);
@@ -263,7 +264,8 @@ export class Annotations {
         plotBottom,
         plotW,
         plotH,
-        fallbackFont
+        fallbackFont,
+        horizontal
       );
     }
 
@@ -280,7 +282,8 @@ export class Annotations {
         plotBottom,
         plotW,
         plotH,
-        fallbackFont
+        fallbackFont,
+        horizontal
       );
     }
   }
@@ -297,9 +300,11 @@ export class Annotations {
     plotBottom: number,
     plotW: number,
     plotH: number,
-    defaultFont: string
+    defaultFont: string,
+    horizontal: boolean = false
   ): void {
     const axis = band.axis ?? 'y';
+    const isVisualHorizontalBand = horizontal ? axis === 'x' : axis === 'y';
     let rx = plotLeft;
     let ry = plotTop;
     let rw = plotW;
@@ -314,24 +319,40 @@ export class Annotations {
       ) {
         return;
       }
-      const y1 = yScale.scale(band.from);
-      const y2 = yScale.scale(band.to);
-      const clampedTop = Math.max(plotTop, Math.min(y1, y2));
-      const clampedBottom = Math.min(plotBottom, Math.max(y1, y2));
-      if (clampedBottom <= clampedTop) return;
-      ry = clampedTop;
-      rh = clampedBottom - clampedTop;
+      const p1 = yScale.scale(band.from);
+      const p2 = yScale.scale(band.to);
+      if (horizontal) {
+        const clampedLeft = Math.max(plotLeft, Math.min(p1, p2));
+        const clampedRight = Math.min(plotRight, Math.max(p1, p2));
+        if (clampedRight <= clampedLeft) return;
+        rx = clampedLeft;
+        rw = clampedRight - clampedLeft;
+      } else {
+        const clampedTop = Math.max(plotTop, Math.min(p1, p2));
+        const clampedBottom = Math.min(plotBottom, Math.max(p1, p2));
+        if (clampedBottom <= clampedTop) return;
+        ry = clampedTop;
+        rh = clampedBottom - clampedTop;
+      }
     } else {
       const idxFrom = resolveXAnnotationIndex(band.from, data);
       const idxTo = resolveXAnnotationIndex(band.to, data);
       if (idxFrom === null || idxTo === null) return;
       const bounds = resolveXAnnotationBandBounds(idxFrom, idxTo, xScale);
       if (!bounds) return;
-      const clampedLeft = Math.max(plotLeft, bounds[0]);
-      const clampedRight = Math.min(plotRight, bounds[1]);
-      if (clampedRight <= clampedLeft) return;
-      rx = clampedLeft;
-      rw = clampedRight - clampedLeft;
+      if (horizontal) {
+        const clampedTop = Math.max(plotTop, bounds[0]);
+        const clampedBottom = Math.min(plotBottom, bounds[1]);
+        if (clampedBottom <= clampedTop) return;
+        ry = clampedTop;
+        rh = clampedBottom - clampedTop;
+      } else {
+        const clampedLeft = Math.max(plotLeft, bounds[0]);
+        const clampedRight = Math.min(plotRight, bounds[1]);
+        if (clampedRight <= clampedLeft) return;
+        rx = clampedLeft;
+        rw = clampedRight - clampedLeft;
+      }
     }
 
     const baseColor = resolveColor(band.color || '#10B981');
@@ -358,7 +379,7 @@ export class Annotations {
     if (!labelOpt || !labelOpt.text) return;
 
     const offset = labelOpt.offset ?? 6;
-    if (axis === 'y') {
+    if (isVisualHorizontalBand) {
       const align: AnnotationLabelAlign = labelOpt.align ?? 'end';
       const anchorX =
         align === 'start' ? rx + offset : align === 'center' ? rx + rw / 2 : rx + rw - offset;
@@ -411,20 +432,31 @@ export class Annotations {
     plotBottom: number,
     plotW: number,
     plotH: number,
-    defaultFont: string
+    defaultFont: string,
+    horizontal: boolean = false
   ): void {
     const axis = line.axis ?? 'y';
+    const isVisualHorizontalLine = horizontal ? axis === 'x' : axis === 'y';
     const strokeColor = resolveColor(line.color || '#EF4444');
     const lineWidth = line.lineWidth ?? 1.5;
     const opacity = line.opacity !== undefined ? Math.max(0, Math.min(1, line.opacity)) : 1;
     const dash = resolveAnnotationDash(line.style, line.lineDash, 'dashed');
     const labelOpt = normalizeAnnotationLabel(line.label);
 
+    let coord: number | null = null;
     if (axis === 'y') {
       if (typeof line.value !== 'number' || !Number.isFinite(line.value)) return;
-      const rawY = yScale.scale(line.value);
-      if (!Number.isFinite(rawY) || rawY < plotTop - 0.5 || rawY > plotBottom + 0.5) return;
-      const y = Math.round(rawY) + 0.5;
+      coord = yScale.scale(line.value);
+    } else {
+      const idx = resolveXAnnotationIndex(line.value, data);
+      if (idx === null) return;
+      coord = resolveXAnnotationCoord(idx, xScale);
+    }
+    if (coord === null || !Number.isFinite(coord)) return;
+
+    if (isVisualHorizontalLine) {
+      if (coord < plotTop - 0.5 || coord > plotBottom + 0.5) return;
+      const y = Math.round(coord) + 0.5;
 
       ctx.save();
       ctx.strokeStyle = strokeColor;
@@ -443,7 +475,7 @@ export class Annotations {
         const fontSize = extractFontSizePx(labelOpt.font || defaultFont);
         const padY = labelOpt.backgroundColor ? (labelOpt.padding?.y ?? 2) * 2 + 2 : 0;
         const estLabelH = fontSize + padY;
-        const placeBelow = rawY - offset - estLabelH < plotTop;
+        const placeBelow = coord - offset - estLabelH < plotTop;
 
         const anchorX =
           align === 'start'
@@ -453,7 +485,7 @@ export class Annotations {
               : plotRight - 6;
         const textAlign: CanvasTextAlign =
           align === 'start' ? 'left' : align === 'center' ? 'center' : 'right';
-        const anchorY = placeBelow ? rawY + offset : rawY - offset;
+        const anchorY = placeBelow ? coord + offset : coord - offset;
         const textBaseline: CanvasTextBaseline = placeBelow ? 'top' : 'bottom';
 
         drawCanvasAnnotationLabel(
@@ -471,12 +503,9 @@ export class Annotations {
       return;
     }
 
-    // axis === 'x'
-    const idx = resolveXAnnotationIndex(line.value, data);
-    if (idx === null) return;
-    const rawX = resolveXAnnotationCoord(idx, xScale);
-    if (rawX === null || rawX < plotLeft - 0.5 || rawX > plotRight + 0.5) return;
-    const x = Math.round(rawX) + 0.5;
+    // Visual vertical line
+    if (coord < plotLeft - 0.5 || coord > plotRight + 0.5) return;
+    const x = Math.round(coord) + 0.5;
 
     ctx.save();
     ctx.strokeStyle = strokeColor;
@@ -498,9 +527,9 @@ export class Annotations {
       const textW = ctx.measureText(labelOpt.text).width;
       ctx.restore();
       const padX = labelOpt.backgroundColor ? (labelOpt.padding?.x ?? 6) * 2 : 0;
-      const placeLeft = rawX + offset + textW + padX > plotRight;
+      const placeLeft = coord + offset + textW + padX > plotRight;
 
-      const anchorX = placeLeft ? rawX - offset : rawX + offset;
+      const anchorX = placeLeft ? coord - offset : coord + offset;
       const textAlign: CanvasTextAlign = placeLeft ? 'right' : 'left';
       const anchorY =
         align === 'end'

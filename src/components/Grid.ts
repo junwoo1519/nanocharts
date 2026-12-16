@@ -37,13 +37,18 @@ export class Grid {
     padding: Padding,
     xScale?: BandScale,
     chartHeight?: number,
-    yTickCount?: number
+    yTickCount?: number,
+    horizontal: boolean = false
   ): void {
     const left = padding.left;
     const right = chartWidth - padding.right;
     const [yRangeBottom, yRangeTop] = yScale.range();
-    const top = Math.min(yRangeTop, yRangeBottom);
-    const bottom = chartHeight ? chartHeight - padding.bottom : Math.max(yRangeTop, yRangeBottom);
+    const top = horizontal ? padding.top : Math.min(yRangeTop, yRangeBottom);
+    const bottom = chartHeight
+      ? chartHeight - padding.bottom
+      : horizontal
+        ? padding.top
+        : Math.max(yRangeTop, yRangeBottom);
     const plotW = Math.max(0, right - left);
     const plotH = Math.max(0, bottom - top);
 
@@ -56,7 +61,35 @@ export class Grid {
       ctx.save();
       ctx.fillStyle = bandColor;
 
-      if (dir === 'vertical' && xScale) {
+      if (horizontal) {
+        if (dir === 'vertical' && yTicks.length >= 2) {
+          for (let i = 0; i < yTicks.length - 1; i++) {
+            if (i % 2 === 0) {
+              const x1 = yScale.scale(yTicks[i]);
+              const x2 = yScale.scale(yTicks[i + 1]);
+              const bandLeft = Math.max(left, Math.min(x1, x2));
+              const bandRight = Math.min(right, Math.max(x1, x2));
+              if (bandRight > bandLeft) {
+                ctx.fillRect(bandLeft, top, bandRight - bandLeft, plotH);
+              }
+            }
+          }
+        } else if (xScale) {
+          const [start, end] = xScale.getViewport();
+          const step = xScale.step();
+          const bw = xScale.bandwidth();
+          for (let i = start; i <= end; i++) {
+            if (i % 2 === 1) {
+              const slotY = xScale.scale(i) - (step - bw) / 2;
+              const clampedY = Math.max(top, slotY);
+              const clampedH = Math.min(bottom, slotY + step) - clampedY;
+              if (clampedH > 0) {
+                ctx.fillRect(left, clampedY, plotW, clampedH);
+              }
+            }
+          }
+        }
+      } else if (dir === 'vertical' && xScale) {
         const [start, end] = xScale.getViewport();
         const step = xScale.step();
         const bw = xScale.bandwidth();
@@ -84,7 +117,7 @@ export class Grid {
       ctx.restore();
     }
 
-    // 2. 수평(Y) 격자선
+    // 2. 수치 축 격자선 (세로 차트: 수평선 / 가로 차트: 수직선)
     const yGrid: GridLineStyle = options?.y ?? {
       visible: true,
       color: '#F1F5F9',
@@ -102,16 +135,26 @@ export class Grid {
       ctx.setLineDash(dash);
 
       for (const tick of yTicks) {
-        const y = Math.round(yScale.scale(tick)) + 0.5;
-        ctx.beginPath();
-        ctx.moveTo(left, y);
-        ctx.lineTo(right, y);
-        ctx.stroke();
+        if (horizontal) {
+          const x = Math.round(yScale.scale(tick)) + 0.5;
+          if (x >= left && x <= right) {
+            ctx.beginPath();
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, bottom);
+            ctx.stroke();
+          }
+        } else {
+          const y = Math.round(yScale.scale(tick)) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(left, y);
+          ctx.lineTo(right, y);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
 
-    // 3. 수직(X) 격자선
+    // 3. 카테고리 축 격자선 (세로 차트: 수직선 / 가로 차트: 수평선)
     const xGrid = options?.x;
     if (xGrid?.visible && xScale) {
       const [start, end] = xScale.getViewport();
@@ -126,12 +169,22 @@ export class Grid {
       ctx.setLineDash(dash);
 
       for (let i = start; i <= end; i++) {
-        const x = Math.round(xScale.scale(i) + bandwidth / 2) + 0.5;
-        if (x >= left && x <= right) {
-          ctx.beginPath();
-          ctx.moveTo(x, top);
-          ctx.lineTo(x, bottom);
-          ctx.stroke();
+        if (horizontal) {
+          const y = Math.round(xScale.scale(i) + bandwidth / 2) + 0.5;
+          if (y >= top && y <= bottom) {
+            ctx.beginPath();
+            ctx.moveTo(left, y);
+            ctx.lineTo(right, y);
+            ctx.stroke();
+          }
+        } else {
+          const x = Math.round(xScale.scale(i) + bandwidth / 2) + 0.5;
+          if (x >= left && x <= right) {
+            ctx.beginPath();
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, bottom);
+            ctx.stroke();
+          }
         }
       }
       ctx.restore();

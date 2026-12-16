@@ -159,6 +159,13 @@ export interface DataLabelOptions {
 }
 
 /**
+ * 바(Bar) 진행 방향
+ * - `'vertical'`: 세로형 막대 차트 (기본값, X축=카테고리, Y축=수치)
+ * - `'horizontal'`: 가로형 막대 차트 (Y축=카테고리, X축=수치)
+ */
+export type BarOrientation = 'vertical' | 'horizontal';
+
+/**
  * 바(Bar) 배치 모드
  * - `'grouped'`: 다중 시리즈를 나란히 병렬 배치 (기본값)
  * - `'stacked'`: 다중 시리즈를 수직으로 누적 배치
@@ -194,6 +201,8 @@ export interface BarSeriesDataset {
  * 바(Bar) 형태 및 비주얼 스타일 옵션
  */
 export interface BarStyleOptions {
+  /** 바 진행 방향 ('vertical': 세로형(기본값) | 'horizontal': 가로형) */
+  orientation?: BarOrientation;
   /** 다중 시리즈 배치 모드 ('grouped' | 'stacked' | 'percent', 기본값: 'grouped') */
   mode?: BarGroupMode;
   /** 누적(Stacked) 모드 단축 설정 (`true` 설정 시 `mode: 'stacked'`와 동일) */

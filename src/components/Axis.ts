@@ -269,4 +269,150 @@ export class Axis {
 
     ctx.restore();
   }
+
+  /**
+   * 가로형 바 차트 전용: 좌측 카테고리(BandScale) Y축을 렌더링합니다.
+   */
+  static renderCategoryYAxis(
+    ctx: CanvasRenderingContext2D,
+    options: AxisOptions | undefined,
+    categoryScale: BandScale,
+    data: DataItem[],
+    padding: Padding
+  ): void {
+    if (options?.visible === false) return;
+
+    const [start, end] = categoryScale.getViewport();
+    const count = end - start + 1;
+    if (count <= 0 || data.length === 0) return;
+
+    const font = options?.font || '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const labelColor = resolveColor(options?.labelColor || '#64748B');
+    const labelOffset = options?.labelOffset ?? 8;
+    const x = padding.left - labelOffset;
+    const maxLabelWidth = Math.max(16, padding.left - labelOffset - 4);
+    const bandwidth = categoryScale.bandwidth();
+    const step = categoryScale.step();
+    const fontSize = extractFontSizePx(font);
+
+    let labelInterval = Math.max(1, Math.ceil((fontSize + 4) / (step || 1)));
+    if (typeof options?.tickCount === 'number' && Number.isFinite(options.tickCount) && options.tickCount > 0) {
+      const desiredCount = Math.max(1, Math.round(options.tickCount));
+      labelInterval = Math.max(labelInterval, Math.ceil(count / desiredCount));
+    }
+
+    ctx.save();
+    ctx.font = font;
+    ctx.fillStyle = labelColor;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    for (let i = start; i <= end; i += labelInterval) {
+      const item = data[i];
+      if (!item) continue;
+      const centerY = categoryScale.scale(i) + bandwidth / 2;
+      const rawText = options?.formatter ? options.formatter(item.label ?? '') : (item.label ?? '');
+      const text = truncateText(ctx, rawText, maxLabelWidth);
+      ctx.fillText(text, x, centerY);
+    }
+
+    // 좌측 카테고리 축 기준선
+    const axisColor = resolveColor(options?.color || '#E2E8F0');
+    const axisWidth = options?.lineWidth ?? 1;
+    if (axisWidth > 0) {
+      const [r0, r1] = categoryScale.range();
+      ctx.strokeStyle = axisColor;
+      ctx.lineWidth = axisWidth;
+      ctx.beginPath();
+      ctx.moveTo(padding.left, r0);
+      ctx.lineTo(padding.left, r1);
+      ctx.stroke();
+    }
+
+    // 카테고리 축 타이틀 (상단 좌측)
+    const titleOpt = normalizeAxisTitle(options?.title);
+    if (titleOpt) {
+      const [r0, r1] = categoryScale.range();
+      const plotTop = Math.min(r0, r1);
+      const titleFont = titleOpt.font || font;
+      const titleColor = resolveColor(titleOpt.color || options?.labelColor || '#64748B');
+      const titleOffset = titleOpt.offset ?? 10;
+      const titleY = Math.max(12, plotTop - titleOffset);
+      ctx.font = titleFont;
+      ctx.fillStyle = titleColor;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(titleOpt.text, Math.max(6, padding.left - labelOffset), titleY);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * 가로형 바 차트 전용: 하단 수치(LinearScale) X축을 렌더링합니다.
+   */
+  static renderValueXAxis(
+    ctx: CanvasRenderingContext2D,
+    options: AxisOptions | undefined,
+    valueScale: LinearScale,
+    chartHeight: number,
+    padding: Padding
+  ): void {
+    if (options?.visible === false) return;
+
+    const tickCount = normalizeAxisTickCount(options?.tickCount, 5);
+    const ticks = valueScale.ticks(tickCount);
+    const font = options?.font || '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const labelColor = resolveColor(options?.labelColor || '#94A3B8');
+    const labelOffset = options?.labelOffset ?? 10;
+    const y = chartHeight - padding.bottom + labelOffset;
+    const [rangeX0, rangeX1] = valueScale.range();
+
+    ctx.save();
+    ctx.font = font;
+    ctx.fillStyle = labelColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    let lastRightEdge = -Infinity;
+    for (const tick of ticks) {
+      const x = valueScale.scale(tick);
+      const text = options?.formatter ? options.formatter(tick) : tick.toLocaleString();
+      const textW = ctx.measureText(text).width;
+      const leftEdge = x - textW / 2;
+      if (leftEdge < lastRightEdge + 6) continue;
+      ctx.fillText(text, x, y);
+      lastRightEdge = x + textW / 2;
+    }
+
+    // 하단 수치 축 기준선 (옵션)
+    if (options?.lineWidth && options.lineWidth > 0) {
+      ctx.strokeStyle = resolveColor(options.color || '#CBD5E1');
+      ctx.lineWidth = options.lineWidth;
+      const baselineY = chartHeight - padding.bottom;
+      ctx.beginPath();
+      ctx.moveTo(rangeX0, baselineY);
+      ctx.lineTo(rangeX1, baselineY);
+      ctx.stroke();
+    }
+
+    // 수치 축 단위/타이틀 (하단 중앙)
+    const titleOpt = normalizeAxisTitle(options?.title);
+    if (titleOpt) {
+      const tickFontSize = extractFontSizePx(font);
+      const titleFont = titleOpt.font || font;
+      const titleFontSize = extractFontSizePx(titleFont);
+      const titleColor = resolveColor(titleOpt.color || options?.labelColor || '#94A3B8');
+      const titleOffset = titleOpt.offset ?? 6;
+      const desiredBottomY = y + tickFontSize + titleOffset + titleFontSize;
+      const titleY = Math.min(chartHeight - 4, desiredBottomY);
+      ctx.font = titleFont;
+      ctx.fillStyle = titleColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(titleOpt.text, (rangeX0 + rangeX1) / 2, titleY);
+    }
+
+    ctx.restore();
+  }
 }

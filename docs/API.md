@@ -74,7 +74,8 @@
 
 | 옵션명 | 타입 | 기본값 | 설명 |
 | :--- | :--- | :--- | :--- |
-| `data` / `series` / `xLabels` | `DataItem[]` / `BarSeriesDataset[]` / `string[]` | - | 단일 데이터 또는 다중 시리즈 + X축 라벨 |
+| `data` / `series` / `xLabels` | `DataItem[]` / `BarSeriesDataset[]` / `string[]` | - | 단일 데이터 또는 다중 시리즈 + 카테고리 축 라벨 |
+| `bar.orientation` | `'vertical' \| 'horizontal'` | `'vertical'` | 바 진행 방향 (`'vertical'`: 세로 막대 / `'horizontal'`: 가로 막대 — 좌측 카테고리·하단 수치 축으로 자동 전환, 모서리 둥글기·그리드·어노테이션·라벨·SVG 일괄 연동) |
 | `bar.mode` | `'grouped' \| 'stacked' \| 'percent'` | `'grouped'` | 다중 시리즈 배치 모드 |
 | `bar.stacked` | `boolean` | `false` | `true`일 때 `mode: 'stacked'` 단축 설정 |
 | `bar.widthRatio` | `number` | `0.65` | 슬롯 대비 바(그룹) 너비 비율 (`0.05` ~ `1.0` 클램핑) |

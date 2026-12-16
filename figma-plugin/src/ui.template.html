@@ -1092,17 +1092,26 @@
         </div>
         <div class="section-body">
           <!-- Bar 전용 -->
-          <div class="row-2" id="bar-controls">
+          <div id="bar-controls" style="display:flex;flex-direction:column;gap:10px;">
             <div class="field">
-              <label>모서리 둥글기 <span class="val-badge" id="radius-txt">6px</span></label>
-              <div class="slider-box">
-                <input type="range" id="radius-slider" min="0" max="8" value="4" step="1" />
-              </div>
+              <label>바 진행 방향 (Orientation)</label>
+              <select id="bar-orientation-select">
+                <option value="vertical" selected>세로 막대 (Vertical)</option>
+                <option value="horizontal">가로 막대 (Horizontal)</option>
+              </select>
             </div>
-            <div class="field">
-              <label>바 폭 비율 <span class="val-badge" id="ratio-txt">65%</span></label>
-              <div class="slider-box">
-                <input type="range" id="ratio-slider" min="25" max="90" value="65" step="5" />
+            <div class="row-2">
+              <div class="field">
+                <label>모서리 둥글기 <span class="val-badge" id="radius-txt">6px</span></label>
+                <div class="slider-box">
+                  <input type="range" id="radius-slider" min="0" max="8" value="4" step="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label>바 폭 비율 <span class="val-badge" id="ratio-txt">65%</span></label>
+                <div class="slider-box">
+                  <input type="range" id="ratio-slider" min="25" max="90" value="65" step="5" />
+                </div>
               </div>
             </div>
           </div>
@@ -1709,6 +1718,7 @@
 
     let state = {
       chartType: 'bar',
+      barOrientation: 'vertical',
       seriesMode: 'grouped',
       theme: 'weseed-categorical',
       customTokens: 'primary/-, teal/-, indigo/-, amber/-, pink/-, cyan/-',
@@ -2201,7 +2211,7 @@
       document.getElementById('series-mode-field').style.display = isCircular || isFunnel ? 'none' : '';
       document.getElementById('series-names-field').style.display =
         isCircular || isFunnel || state.seriesMode === 'single' ? 'none' : '';
-      document.getElementById('bar-controls').style.display = isBar ? '' : 'none';
+      document.getElementById('bar-controls').style.display = isBar ? 'flex' : 'none';
       document.getElementById('line-controls').style.display = isLine ? 'flex' : 'none';
       document.getElementById('pie-controls').style.display = isCircular ? 'flex' : 'none';
       const donutHoleField = document.getElementById('donut-hole-field');
@@ -2240,7 +2250,7 @@
       const shapeMeta = isBar
         ? {
             title: 'Bar 도형 스타일',
-            desc: '모서리 둥글기(Radius) · 바 폭 비율 조절',
+            desc: '진행 방향(세로/가로) · 모서리 둥글기 · 바 폭 비율',
             sub: 'Bar 전용',
             toc: 'Bar 도형',
           }
@@ -2434,6 +2444,15 @@
         };
       }
 
+      if (state.chartType === 'bar' && state.barOrientation === 'horizontal') {
+        return {
+          top: basePad + (hasTopLegend ? 22 : 8),
+          right: basePad + (hasRightLegend ? 96 : 24),
+          bottom: basePad + (hasBottomLegend ? 26 : 16),
+          left: Math.max(56, basePad + 36) + (hasLeftLegend ? 88 : 0),
+        };
+      }
+
       return {
         top: basePad + (hasTopLegend ? 22 : 8),
         right: basePad + (hasRightLegend ? 96 : 4),
@@ -2500,6 +2519,7 @@
           animation: animOpt,
           responsive: { enabled: true },
           bar: {
+            orientation: state.barOrientation || 'vertical',
             mode,
             widthRatio: state.widthRatio,
             barGap: state.gapPx ?? 0,
@@ -2689,7 +2709,7 @@
       });
 
       const titleMap = {
-        bar: `NanoChart — Bar (${state.seriesMode})`,
+        bar: `NanoChart — Bar (${state.barOrientation === 'horizontal' ? 'horizontal · ' : ''}${state.seriesMode})`,
         line: `NanoChart — Line (${state.seriesMode})`,
         donut: `NanoChart — Donut`,
         pie: `NanoChart — Pie`,
@@ -2892,6 +2912,11 @@
       { token: 'gap/gap-3', label: '12px', px: 12 },
       { token: 'gap/gap-4', label: '16px', px: 16 },
     ];
+
+    document.getElementById('bar-orientation-select').addEventListener('change', (e) => {
+      state.barOrientation = e.target.value === 'horizontal' ? 'horizontal' : 'vertical';
+      renderPreview();
+    });
 
     document.getElementById('radius-slider').addEventListener('input', (e) => {
       const idx = Math.max(0, Math.min(RADIUS_STEPS.length - 1, parseInt(e.target.value, 10) || 0));
@@ -3447,8 +3472,13 @@
           optionsLines.push(`  data: [\n${dataCode}\n  ],`);
         }
 
+        const barOrient = state.barOrientation === 'horizontal' ? 'horizontal' : 'vertical';
+        const barRadiusCode =
+          barOrient === 'horizontal'
+            ? `[0, ${state.radius}, ${state.radius}, 0]`
+            : `[${state.radius}, ${state.radius}, 0, 0]`;
         optionsLines.push(
-          `  bar: {\n    mode: '${mode}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${state.gapPx ?? 0}, // 5.Spacing: ${state.gapToken || 'none'}\n    borderRadius: [${state.radius}, ${state.radius}, 0, 0], // 4.Radius: ${state.radiusToken} (${state.radius}px)\n    fill: '${cssTokens[0]}', // ${tokenList[0]}\n  },`
+          `  bar: {\n    orientation: '${barOrient}',\n    mode: '${mode}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${state.gapPx ?? 0}, // 5.Spacing: ${state.gapToken || 'none'}\n    borderRadius: ${barRadiusCode}, // 4.Radius: ${state.radiusToken} (${state.radius}px)\n    fill: '${cssTokens[0]}', // ${tokenList[0]}\n  },`
         );
         optionsLines.push(legendCode);
         optionsLines.push(
@@ -3804,6 +3834,8 @@
             b.classList.toggle('active', b.dataset.type === state.chartType);
           });
           document.getElementById('series-mode').value = state.seriesMode;
+          state.barOrientation = state.barOrientation === 'horizontal' ? 'horizontal' : 'vertical';
+          document.getElementById('bar-orientation-select').value = state.barOrientation;
           if (TOKEN_PALETTES[state.theme] || state.theme === 'custom') {
             document.getElementById('theme-select').value = state.theme;
           }

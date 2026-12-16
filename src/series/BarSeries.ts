@@ -15,6 +15,7 @@ import {
   BarBorderStyle,
   BorderRadius,
   BarGroupMode,
+  BarOrientation,
 } from '../types';
 import { BandScale } from '../scale/BandScale';
 import { LinearScale } from '../scale/LinearScale';
@@ -105,7 +106,21 @@ export class BarSeries {
   }
 
   /**
-   * 바 너비에 `minWidth` 및 `maxWidth` 제약을 적용합니다.
+   * 현재 설정된 바 진행 방향(`'vertical' | 'horizontal'`)을 반환합니다.
+   */
+  public getOrientation(): BarOrientation {
+    return this.barOptions.orientation === 'horizontal' ? 'horizontal' : 'vertical';
+  }
+
+  /**
+   * 가로형 바 차트 여부를 반환합니다.
+   */
+  public isHorizontal(): boolean {
+    return this.barOptions.orientation === 'horizontal';
+  }
+
+  /**
+   * 바 너비(가로형에서는 바 두께/높이)에 `minWidth` 및 `maxWidth` 제약을 적용합니다.
    */
   private clampBarWidth(width: number, maxAllowed: number): number {
     let w = width;
@@ -119,23 +134,31 @@ export class BarSeries {
   }
 
   /**
-   * 음수 데이터 바(`value < 0`)인 경우 상단 둥글기(`[tl, tr, 0, 0]`)를 하단 둥글기(`[0, 0, tr, tl]`)로 자동 반전합니다.
+   * 진행 방향(세로/가로)과 음수 여부에 맞춰 `[tl, tr, 0, 0]` 형태 모서리 둥글기를
+   * 바가 자라는 끝쪽 모서리로 자동 회전/반전합니다.
    */
-  private resolveEffectiveRadius(radius: BorderRadius | undefined, isNegative: boolean): BorderRadius | undefined {
-    if (!isNegative || !Array.isArray(radius) || radius.length < 4) return radius;
+  private resolveEffectiveRadius(
+    radius: BorderRadius | undefined,
+    isNegative: boolean,
+    isHorizontal: boolean = false
+  ): BorderRadius | undefined {
+    if (!Array.isArray(radius) || radius.length < 4) return radius;
     const [tl, tr, br, bl] = radius;
-    if ((tl > 0 || tr > 0) && br === 0 && bl === 0) {
-      return [0, 0, tr, tl];
+    const isEndCapPattern = (tl > 0 || tr > 0) && br === 0 && bl === 0;
+    if (!isEndCapPattern) return radius;
+
+    if (isHorizontal) {
+      return isNegative ? [tl, 0, 0, tr] : [0, tl, tr, 0];
     }
-    return radius;
+    return isNegative ? [0, 0, tr, tl] : radius;
   }
 
   /**
    * 단일 바의 기하학적 수치(X, Y, 너비, 높이)를 계산합니다.
-   * 
-   * 양수 값인 경우: 베이스라인(0)에서 위쪽으로 생성
-   * 음수 값인 경우: 베이스라인(0)에서 아래쪽으로 생성
-   * 
+   *
+   * - 세로형(`vertical`): 양수는 기준선 위쪽, 음수는 아래쪽으로 생성
+   * - 가로형(`horizontal`): 양수는 기준선 오른쪽, 음수는 왼쪽으로 생성
+   *
    * @param progress 애니메이션 진행률 (0.0 ~ 1.0, 기본값: 1)
    */
   getBarGeometry(
@@ -145,13 +168,10 @@ export class BarSeries {
     yScale: LinearScale,
     progress: number = 1
   ): BarGeometry {
-    const rawX = xScale.scale(index);
-    const rawWidth = xScale.bandwidth();
-
-    // 슬롯 내에서 바의 두께 비율 적용 및 가운데 정렬 (바 폭과 요소 간격 독립 유지)
+    const horizontal = this.isHorizontal();
+    const rawSlotStart = xScale.scale(index);
+    const rawSlotSize = xScale.bandwidth();
     const ratio = Math.max(0.05, Math.min(1.0, this.barOptions.widthRatio ?? 0.65));
-    const width = this.clampBarWidth(rawWidth * ratio, rawWidth);
-    const x = rawX + (rawWidth - width) / 2;
 
     const [dom0, dom1] = yScale.domain();
     const domMin = Math.min(dom0, dom1);
@@ -160,21 +180,38 @@ export class BarSeries {
     const baseZero = yScale.scale(baselineVal);
     const safeValue = typeof item.value === 'number' && Number.isFinite(item.value) ? item.value : 0;
     const clampedValue = Math.max(domMin, Math.min(domMax, safeValue));
-    const targetY = yScale.scale(clampedValue);
-
+    const targetCoord = yScale.scale(clampedValue);
     const isPositive = clampedValue >= baselineVal;
-    const fullHeight = isPositive ? baseZero - targetY : targetY - baseZero;
+
+    if (horizontal) {
+      const height = this.clampBarWidth(rawSlotSize * ratio, rawSlotSize);
+      const y = rawSlotStart + (rawSlotSize - height) / 2;
+      const fullWidth = isPositive ? targetCoord - baseZero : baseZero - targetCoord;
+      const width = Math.max(0, fullWidth * progress);
+      const x = isPositive ? baseZero : baseZero - width;
+      const borderRadiusOverride = this.resolveEffectiveRadius(
+        this.barOptions.borderRadius,
+        !isPositive,
+        true
+      );
+      return { x, y, width, height, item, index, borderRadiusOverride };
+    }
+
+    // 세로형: 슬롯 내에서 바의 두께 비율 적용 및 가운데 정렬 (바 폭과 요소 간격 독립 유지)
+    const width = this.clampBarWidth(rawSlotSize * ratio, rawSlotSize);
+    const x = rawSlotStart + (rawSlotSize - width) / 2;
+    const fullHeight = isPositive ? baseZero - targetCoord : targetCoord - baseZero;
     const height = Math.max(0, fullHeight * progress);
     const y = isPositive ? baseZero - height : baseZero;
     const borderRadiusOverride = !isPositive
-      ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true)
+      ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true, false)
       : undefined;
 
     return { x, y, width, height, item, index, borderRadiusOverride };
   }
 
   /**
-   * 다중 시리즈(Grouped / Stacked / Percent)의 특정 X축 슬롯(`slotIndex`)에 속한 모든 바의 기하 정보를 계산합니다.
+   * 다중 시리즈(Grouped / Stacked / Percent)의 특정 슬롯(`slotIndex`)에 속한 모든 바의 기하 정보를 계산합니다.
    */
   public getMultiBarGeometriesAtSlot(
     slotIndex: number,
@@ -186,11 +223,12 @@ export class BarSeries {
     const seriesCount = activeSeries.length;
     if (seriesCount === 0) return [];
 
+    const horizontal = this.isHorizontal();
     const mode = this.getMode();
-    const rawX = xScale.scale(slotIndex);
-    const rawWidth = xScale.bandwidth();
+    const rawSlotStart = xScale.scale(slotIndex);
+    const rawSlotSize = xScale.bandwidth();
     const ratio = Math.max(0.05, Math.min(1.0, this.barOptions.widthRatio ?? 0.65));
-    const totalGroupWidth = rawWidth * ratio;
+    const totalGroupThickness = rawSlotSize * ratio;
 
     const geometries: BarGeometry[] = [];
 
@@ -204,62 +242,86 @@ export class BarSeries {
       const domMax = Math.max(dom0, dom1);
       const baselineVal = Math.max(domMin, Math.min(domMax, 0));
       const baseZero = yScale.scale(baselineVal);
-      let barWidth: number;
+      let barThickness: number;
       let effectiveGap = 0;
 
       if (useBarGap && seriesCount > 1) {
-        // 바 폭(widthRatio)과 요소 간격(barGap)을 독립 계산:
-        // barWidth는 widthRatio로 고정 유지하고, barGap은 슬롯 내 여유 공간(rawWidth) 범위에서만 간격을 확장
-        barWidth = this.clampBarWidth(totalGroupWidth / seriesCount, rawWidth / seriesCount);
-        const maxGap = Math.max(0, (rawWidth - 2 - barWidth * seriesCount) / (seriesCount - 1));
+        barThickness = this.clampBarWidth(totalGroupThickness / seriesCount, rawSlotSize / seriesCount);
+        const maxGap = Math.max(0, (rawSlotSize - 2 - barThickness * seriesCount) / (seriesCount - 1));
         effectiveGap = Math.min(rawBarGap, maxGap);
       } else {
-        const stepWidth = totalGroupWidth / seriesCount;
+        const stepThickness = totalGroupThickness / seriesCount;
         const gapRatio = seriesCount > 1 ? Math.max(0, Math.min(0.5, this.barOptions.groupGap ?? 0.12)) : 0;
-        barWidth = this.clampBarWidth(stepWidth * (1 - gapRatio), stepWidth);
-        effectiveGap = seriesCount > 1 ? Math.max(0, stepWidth - barWidth) : 0;
+        barThickness = this.clampBarWidth(stepThickness * (1 - gapRatio), stepThickness);
+        effectiveGap = seriesCount > 1 ? Math.max(0, stepThickness - barThickness) : 0;
       }
 
-      const usedWidth = barWidth * seriesCount + effectiveGap * Math.max(0, seriesCount - 1);
-      const alignedStartX = rawX + (rawWidth - usedWidth) / 2;
+      const usedThickness = barThickness * seriesCount + effectiveGap * Math.max(0, seriesCount - 1);
+      const alignedStart = rawSlotStart + (rawSlotSize - usedThickness) / 2;
 
       for (let s = 0; s < seriesCount; s++) {
         const series = activeSeries[s];
         const item = series.items[slotIndex];
         if (!item) continue;
 
-        const x = alignedStartX + s * (barWidth + effectiveGap);
+        const slotPos = alignedStart + s * (barThickness + effectiveGap);
         const safeValue = typeof item.value === 'number' && Number.isFinite(item.value) ? item.value : 0;
         const clampedValue = Math.max(domMin, Math.min(domMax, safeValue));
-        const targetY = yScale.scale(clampedValue);
+        const targetCoord = yScale.scale(clampedValue);
         const isPositive = clampedValue >= baselineVal;
-        const fullHeight = isPositive ? baseZero - targetY : targetY - baseZero;
-        const height = Math.max(0, fullHeight * progress);
-        const y = isPositive ? baseZero - height : baseZero;
 
-        geometries.push({
-          x,
-          y,
-          width: barWidth,
-          height,
-          item,
-          index: slotIndex,
-          seriesKey: series.key,
-          seriesName: series.name,
-          seriesIndex: s,
-          seriesColor: series.color,
-          seriesBorder: series.border,
-          swatchColor: series.swatchColor,
-          borderRadiusOverride: !isPositive
-            ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true)
-            : undefined,
-        });
+        if (horizontal) {
+          const fullWidth = isPositive ? targetCoord - baseZero : baseZero - targetCoord;
+          const width = Math.max(0, fullWidth * progress);
+          const x = isPositive ? baseZero : baseZero - width;
+          geometries.push({
+            x,
+            y: slotPos,
+            width,
+            height: barThickness,
+            item,
+            index: slotIndex,
+            seriesKey: series.key,
+            seriesName: series.name,
+            seriesIndex: s,
+            seriesColor: series.color,
+            seriesBorder: series.border,
+            swatchColor: series.swatchColor,
+            borderRadiusOverride: this.resolveEffectiveRadius(
+              this.barOptions.borderRadius,
+              !isPositive,
+              true
+            ),
+          });
+        } else {
+          const fullHeight = isPositive ? baseZero - targetCoord : targetCoord - baseZero;
+          const height = Math.max(0, fullHeight * progress);
+          const y = isPositive ? baseZero - height : baseZero;
+
+          geometries.push({
+            x: slotPos,
+            y,
+            width: barThickness,
+            height,
+            item,
+            index: slotIndex,
+            seriesKey: series.key,
+            seriesName: series.name,
+            seriesIndex: s,
+            seriesColor: series.color,
+            seriesBorder: series.border,
+            swatchColor: series.swatchColor,
+            borderRadiusOverride: !isPositive
+              ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true, false)
+              : undefined,
+          });
+        }
       }
       return geometries;
     }
 
-    const clampedStackWidth = this.clampBarWidth(totalGroupWidth, rawWidth);
-    const clampedStackStartX = rawX + (rawWidth - clampedStackWidth) / 2;
+    const clampedStackThickness = this.clampBarWidth(totalGroupThickness, rawSlotSize);
+    const clampedStackStart = rawSlotStart + (rawSlotSize - clampedStackThickness) / 2;
 
     // Stacked 또는 Percent(100% 누적) 모드
     let posTotal = 0;
@@ -308,75 +370,144 @@ export class BarSeries {
         const startVal = posAcc * progress;
         const endVal = (posAcc + effectiveVal) * progress;
         posAcc += effectiveVal;
-
-        const yBottom = yScale.scale(startVal);
-        const yTop = yScale.scale(endVal);
-        let height = Math.max(0, yBottom - yTop);
-        const y = yTop;
-
-        if (effectiveVal > 0) {
-          if (posRenderedCount > 0 && rawBarGap > 0 && height > 2) {
-            const gapTrim = Math.min(rawBarGap, height - 2);
-            height -= gapTrim;
-          }
-          posRenderedCount++;
-        }
-
         const isTopCap = s === topPosSeriesIdx;
-        geometries.push({
-          x: clampedStackStartX,
-          y,
-          width: clampedStackWidth,
-          height,
-          item,
-          index: slotIndex,
-          seriesKey: series.key,
-          seriesName: series.name,
-          seriesIndex: s,
-          seriesColor: series.color,
-          seriesBorder: series.border,
-          swatchColor: series.swatchColor,
-          borderRadiusOverride: isTopCap ? this.barOptions.borderRadius : 0,
-          percentage,
-        });
+
+        if (horizontal) {
+          const xLeft = yScale.scale(startVal);
+          const xRight = yScale.scale(endVal);
+          let width = Math.max(0, xRight - xLeft);
+          let x = xLeft;
+
+          if (effectiveVal > 0) {
+            if (posRenderedCount > 0 && rawBarGap > 0 && width > 2) {
+              const gapTrim = Math.min(rawBarGap, width - 2);
+              x += gapTrim;
+              width -= gapTrim;
+            }
+            posRenderedCount++;
+          }
+
+          geometries.push({
+            x,
+            y: clampedStackStart,
+            width,
+            height: clampedStackThickness,
+            item,
+            index: slotIndex,
+            seriesKey: series.key,
+            seriesName: series.name,
+            seriesIndex: s,
+            seriesColor: series.color,
+            seriesBorder: series.border,
+            swatchColor: series.swatchColor,
+            borderRadiusOverride: isTopCap
+              ? this.resolveEffectiveRadius(this.barOptions.borderRadius, false, true)
+              : 0,
+            percentage,
+          });
+        } else {
+          const yBottom = yScale.scale(startVal);
+          const yTop = yScale.scale(endVal);
+          let height = Math.max(0, yBottom - yTop);
+          const y = yTop;
+
+          if (effectiveVal > 0) {
+            if (posRenderedCount > 0 && rawBarGap > 0 && height > 2) {
+              const gapTrim = Math.min(rawBarGap, height - 2);
+              height -= gapTrim;
+            }
+            posRenderedCount++;
+          }
+
+          geometries.push({
+            x: clampedStackStart,
+            y,
+            width: clampedStackThickness,
+            height,
+            item,
+            index: slotIndex,
+            seriesKey: series.key,
+            seriesName: series.name,
+            seriesIndex: s,
+            seriesColor: series.color,
+            seriesBorder: series.border,
+            swatchColor: series.swatchColor,
+            borderRadiusOverride: isTopCap ? this.barOptions.borderRadius : 0,
+            percentage,
+          });
+        }
       } else {
         const startVal = negAcc * progress;
         const endVal = (negAcc + effectiveVal) * progress;
         negAcc += effectiveVal;
-
-        const yTop = yScale.scale(startVal);
-        const yBottom = yScale.scale(endVal);
-        let height = Math.max(0, yBottom - yTop);
-        let y = yTop;
-
-        if (effectiveVal < 0) {
-          if (negRenderedCount > 0 && rawBarGap > 0 && height > 2) {
-            const gapTrim = Math.min(rawBarGap, height - 2);
-            y += gapTrim;
-            height -= gapTrim;
-          }
-          negRenderedCount++;
-        }
-
         const isBottomCap = s === bottomNegSeriesIdx;
-        geometries.push({
-          x: clampedStackStartX,
-          y,
-          width: clampedStackWidth,
-          height,
-          item,
-          index: slotIndex,
-          seriesKey: series.key,
-          seriesName: series.name,
-          seriesIndex: s,
-          seriesColor: series.color,
-          seriesBorder: series.border,
-          swatchColor: series.swatchColor,
-          borderRadiusOverride: isBottomCap
-            ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true)
-            : 0,
-          percentage,
-        });
+
+        if (horizontal) {
+          const xRight = yScale.scale(startVal);
+          const xLeft = yScale.scale(endVal);
+          let width = Math.max(0, xRight - xLeft);
+          const x = xLeft;
+
+          if (effectiveVal < 0) {
+            if (negRenderedCount > 0 && rawBarGap > 0 && width > 2) {
+              const gapTrim = Math.min(rawBarGap, width - 2);
+              width -= gapTrim;
+            }
+            negRenderedCount++;
+          }
+
+          geometries.push({
+            x,
+            y: clampedStackStart,
+            width,
+            height: clampedStackThickness,
+            item,
+            index: slotIndex,
+            seriesKey: series.key,
+            seriesName: series.name,
+            seriesIndex: s,
+            seriesColor: series.color,
+            seriesBorder: series.border,
+            swatchColor: series.swatchColor,
+            borderRadiusOverride: isBottomCap
+              ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true, true)
+              : 0,
+            percentage,
+          });
+        } else {
+          const yTop = yScale.scale(startVal);
+          const yBottom = yScale.scale(endVal);
+          let height = Math.max(0, yBottom - yTop);
+          let y = yTop;
+
+          if (effectiveVal < 0) {
+            if (negRenderedCount > 0 && rawBarGap > 0 && height > 2) {
+              const gapTrim = Math.min(rawBarGap, height - 2);
+              y += gapTrim;
+              height -= gapTrim;
+            }
+            negRenderedCount++;
+          }
+
+          geometries.push({
+            x: clampedStackStart,
+            y,
+            width: clampedStackThickness,
+            height,
+            item,
+            index: slotIndex,
+            seriesKey: series.key,
+            seriesName: series.name,
+            seriesIndex: s,
+            seriesColor: series.color,
+            seriesBorder: series.border,
+            swatchColor: series.swatchColor,
+            borderRadiusOverride: isBottomCap
+              ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true, false)
+              : 0,
+            percentage,
+          });
+        }
       }
     }
 
@@ -438,6 +569,7 @@ export class BarSeries {
     ctx.save();
     const labelAlpha = progress >= 1 ? 1 : Math.max(0, Math.min(1, (progress - 0.55) / 0.45));
     const isStacked = this.getMode() !== 'grouped';
+    const horizontal = this.isHorizontal();
 
     for (let i = start; i <= end; i++) {
       const geoms = this.getMultiBarGeometriesAtSlot(i, activeSeries, xScale, yScale, progress);
@@ -446,7 +578,7 @@ export class BarSeries {
         this.drawSingleBar(ctx, geom);
 
         if (this.labelOptions?.visible && labelAlpha > 0.01) {
-          // 스택 모드에서 top-outside 라벨이면 최상단 바에만 그리거나 충분한 높이의 바 내부에 표시
+          // 스택 모드에서 top-outside 라벨이면 최끝단 바에만 그리거나 충분한 크기의 바 내부에 표시
           if (isStacked && (this.labelOptions.position || 'top-outside') === 'top-outside') {
             if (gIdx === geoms.length - 1) {
               ctx.save();
@@ -454,7 +586,7 @@ export class BarSeries {
               this.drawDataLabel(ctx, geom);
               ctx.restore();
             }
-          } else if (!isStacked || geom.height >= 15) {
+          } else if (!isStacked || (horizontal ? geom.width >= 24 : geom.height >= 15)) {
             ctx.save();
             ctx.globalAlpha = labelAlpha;
             this.drawDataLabel(ctx, geom);
@@ -542,9 +674,16 @@ export class BarSeries {
   private drawDataLabel(ctx: CanvasRenderingContext2D, geom: BarGeometry): void {
     const { x, y, width, height, item, index } = geom;
     const opts = this.labelOptions!;
+    const horizontal = this.isHorizontal();
+    const pos = opts.position || 'top-outside';
 
-    // 바의 너비가 14px 미만으로 좁아진 경우 텍스트 겹침 방지를 위해 스킵
-    if (width < 14) return;
+    // 바 두께가 너무 좁아진 경우 텍스트 겹침 방지를 위해 스킵
+    if (horizontal) {
+      if (height < 11) return;
+      if (pos.startsWith('inside') && width < 20) return;
+    } else {
+      if (width < 14) return;
+    }
 
     // 개발자가 완전 커스텀 렌더러 함수를 지정한 경우 제어권 위임
     if (opts.renderCustom) {
@@ -552,7 +691,6 @@ export class BarSeries {
       return;
     }
 
-    const pos = opts.position || 'top-outside';
     const offset = opts.offset ?? 6;
     const font = opts.font || '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     const color = resolveTokenColor(
@@ -564,7 +702,6 @@ export class BarSeries {
     ctx.save();
     ctx.font = font;
     ctx.fillStyle = color;
-    ctx.textAlign = 'center';
 
     const safeValStr =
       typeof item.value === 'number' && Number.isFinite(item.value) ? item.value.toLocaleString() : '-';
@@ -575,9 +712,67 @@ export class BarSeries {
           ? opts.formatter(item.value, item, index)
           : safeValStr;
 
+    const isNegative = typeof item.value === 'number' && item.value < 0;
+
+    if (horizontal) {
+      const centerY = y + height / 2;
+      let labelX = x + width + offset;
+      ctx.textBaseline = 'middle';
+
+      switch (pos) {
+        case 'top-outside':
+          if (isNegative) {
+            ctx.textAlign = 'right';
+            labelX = x - offset;
+          } else {
+            ctx.textAlign = 'left';
+            labelX = x + width + offset;
+          }
+          break;
+        case 'inside-top':
+          if (isNegative) {
+            ctx.textAlign = 'left';
+            labelX = x + offset;
+          } else {
+            ctx.textAlign = 'right';
+            labelX = x + width - offset;
+          }
+          break;
+        case 'inside-center':
+          ctx.textAlign = 'center';
+          labelX = x + width / 2;
+          break;
+        case 'inside-bottom':
+          if (isNegative) {
+            ctx.textAlign = 'right';
+            labelX = x + width - offset;
+          } else {
+            ctx.textAlign = 'left';
+            labelX = x + offset;
+          }
+          break;
+        case 'bottom-outside':
+          if (isNegative) {
+            ctx.textAlign = 'left';
+            labelX = x + width + offset;
+          } else {
+            ctx.textAlign = 'right';
+            labelX = x - offset;
+          }
+          break;
+        case 'none':
+          ctx.restore();
+          return;
+      }
+
+      ctx.fillText(text, labelX, centerY);
+      ctx.restore();
+      return;
+    }
+
+    ctx.textAlign = 'center';
     const centerX = x + width / 2;
     let labelY = y;
-    const isNegative = typeof item.value === 'number' && item.value < 0;
 
     // 디자이너가 요청한 다양한 라벨 배치 위치 계산 (음수 바의 경우 top-outside를 하단 바깥쪽으로 자동 배치)
     switch (pos) {
@@ -698,6 +893,7 @@ export class BarSeries {
     const barEls: string[] = [];
     const labelEls: string[] = [];
     const isStacked = this.getMode() !== 'grouped';
+    const horizontal = this.isHorizontal();
 
     const buildSingleGeomSvg = (geom: BarGeometry, gradSuffix: string, drawLabel: boolean) => {
       if (geom.width <= 0 || geom.height <= 0) return;
@@ -740,8 +936,12 @@ export class BarSeries {
       });
       if (rectEl) barEls.push(rectEl);
 
-      if (drawLabel && this.labelOptions?.visible && geom.width >= 14) {
-        const pos = this.labelOptions.position || 'top-outside';
+      const pos = this.labelOptions?.position || 'top-outside';
+      const hasRoomForLabel = horizontal
+        ? geom.height >= 11 && (!pos.startsWith('inside') || geom.width >= 20)
+        : geom.width >= 14;
+
+      if (drawLabel && this.labelOptions?.visible && hasRoomForLabel) {
         if (pos !== 'none') {
           const offset = this.labelOptions.offset ?? 6;
           const font = this.labelOptions.font || '600 11px Pretendard, sans-serif';
@@ -761,51 +961,114 @@ export class BarSeries {
                 ? this.labelOptions.formatter(geom.item.value, geom.item, geom.index)
                 : safeValStr;
 
-          const centerX = geom.x + geom.width / 2;
-          let labelY = geom.y;
-          let baseline: 'top' | 'middle' | 'bottom' = 'bottom';
           const isNegative = typeof geom.item.value === 'number' && geom.item.value < 0;
 
-          switch (pos) {
-            case 'top-outside':
-              if (isNegative) {
+          if (horizontal) {
+            let labelX = geom.x + geom.width + offset;
+            let align: 'left' | 'center' | 'right' = 'left';
+            const centerY = geom.y + geom.height / 2;
+
+            switch (pos) {
+              case 'top-outside':
+                if (isNegative) {
+                  align = 'right';
+                  labelX = geom.x - offset;
+                } else {
+                  align = 'left';
+                  labelX = geom.x + geom.width + offset;
+                }
+                break;
+              case 'inside-top':
+                if (isNegative) {
+                  align = 'left';
+                  labelX = geom.x + offset;
+                } else {
+                  align = 'right';
+                  labelX = geom.x + geom.width - offset;
+                }
+                break;
+              case 'inside-center':
+                align = 'center';
+                labelX = geom.x + geom.width / 2;
+                break;
+              case 'inside-bottom':
+                if (isNegative) {
+                  align = 'right';
+                  labelX = geom.x + geom.width - offset;
+                } else {
+                  align = 'left';
+                  labelX = geom.x + offset;
+                }
+                break;
+              case 'bottom-outside':
+                if (isNegative) {
+                  align = 'left';
+                  labelX = geom.x + geom.width + offset;
+                } else {
+                  align = 'right';
+                  labelX = geom.x - offset;
+                }
+                break;
+            }
+
+            labelEls.push(
+              svgTextElement({
+                id: `Label: ${geom.item.label} (${text})`,
+                x: labelX,
+                y: centerY,
+                text,
+                font,
+                fill: color,
+                align,
+                baseline: 'middle',
+              })
+            );
+          } else {
+            const centerX = geom.x + geom.width / 2;
+            let labelY = geom.y;
+            let baseline: 'top' | 'middle' | 'bottom' = 'bottom';
+
+            switch (pos) {
+              case 'top-outside':
+                if (isNegative) {
+                  baseline = 'top';
+                  labelY = geom.y + geom.height + offset;
+                } else {
+                  baseline = 'bottom';
+                  labelY = geom.y - offset;
+                }
+                break;
+              case 'inside-top':
+                baseline = 'top';
+                labelY = geom.y + offset;
+                break;
+              case 'inside-center':
+                baseline = 'middle';
+                labelY = geom.y + geom.height / 2;
+                break;
+              case 'inside-bottom':
+                baseline = 'bottom';
+                labelY = geom.y + geom.height - offset;
+                break;
+              case 'bottom-outside':
                 baseline = 'top';
                 labelY = geom.y + geom.height + offset;
-              } else {
-                baseline = 'bottom';
-                labelY = geom.y - offset;
-              }
-              break;
-            case 'inside-top':
-              baseline = 'top';
-              labelY = geom.y + offset;
-              break;
-            case 'inside-center':
-              baseline = 'middle';
-              labelY = geom.y + geom.height / 2;
-              break;
-            case 'inside-bottom':
-              baseline = 'bottom';
-              labelY = geom.y + geom.height - offset;
-              break;
-            case 'bottom-outside':
-              baseline = 'top';
-              labelY = geom.y + geom.height + offset;
-              break;
-          }
+                break;
+            }
 
-          labelEls.push(
-            svgTextElement({
-              id: `Label: ${geom.item.label} (${text})`,
-              x: centerX,
-              y: labelY,
-              text,
-              font,
-              fill: color,
-              align: 'center',
-              baseline,
-            })
-          );
+            labelEls.push(
+              svgTextElement({
+                id: `Label: ${geom.item.label} (${text})`,
+                x: centerX,
+                y: labelY,
+                text,
+                font,
+                fill: color,
+                align: 'center',
+                baseline,
+              })
+            );
+          }
         }
       }
     };
@@ -817,7 +1080,7 @@ export class BarSeries {
           const shouldDrawLabel =
             isStacked && (this.labelOptions?.position || 'top-outside') === 'top-outside'
               ? gIdx === geoms.length - 1
-              : !isStacked || geom.height >= 15;
+              : !isStacked || (horizontal ? geom.width >= 24 : geom.height >= 15);
           buildSingleGeomSvg(geom, `${i}-${gIdx}`, shouldDrawLabel);
         });
       }

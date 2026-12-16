@@ -354,34 +354,84 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
     this.legend.setItems(items);
   }
 
+  private isHorizontal(): boolean {
+    return this.barSeries.isHorizontal();
+  }
+
   public getEffectivePadding(targetW?: number, targetH?: number): Padding {
+    const horizontal = this.isHorizontal();
+    const w = targetW || this.width;
+    const h = targetH || this.height;
     const reserved = this.legend.getReservedPadding();
     const responsiveBase = computeResponsivePadding({
       basePadding: this.padding,
       userPadding: this.options.padding,
-      width: targetW || this.width,
-      height: targetH || this.height,
-      yScale: this.yScale,
-      yAxis: this.options.yAxis,
+      width: w,
+      height: h,
+      yScale: horizontal ? undefined : this.yScale,
+      yAxis: horizontal ? undefined : this.options.yAxis,
       legend: this.options.legend,
       responsive: this.options.responsive,
     });
-    const hasYTitle = Boolean(normalizeAxisTitle(this.options.yAxis?.title));
-    const hasXTitle = Boolean(normalizeAxisTitle(this.options.xAxis?.title));
+
+    let leftPad = responsiveBase.left + (reserved.left ?? 0);
+    let rightPad = responsiveBase.right + (reserved.right ?? 0);
+
+    if (horizontal) {
+      // 가로형: 좌측 카테고리 라벨 폭에 맞춰 left 여백 자동 확보
+      if (this.options.padding?.left === undefined && this.options.xAxis?.visible !== false && this.activeData.length > 0) {
+        let maxEstW = 0;
+        const sampleCount = Math.min(this.activeData.length, 40);
+        for (let i = 0; i < sampleCount; i++) {
+          const raw = this.activeData[i]?.label ?? '';
+          const txt = this.options.xAxis?.formatter ? this.options.xAxis.formatter(raw) : raw;
+          let est = 0;
+          for (let c = 0; c < txt.length; c++) {
+            est += txt.charCodeAt(c) > 127 ? 10.5 : 6.4;
+          }
+          if (est > maxEstW) maxEstW = est;
+        }
+        const labelOffset = this.options.xAxis?.labelOffset ?? 8;
+        const autoLeft = Math.max(48, Math.min(Math.round(Math.max(240, w) * 0.34), Math.ceil(maxEstW + labelOffset + 12)));
+        leftPad = autoLeft + (reserved.left ?? 0);
+      }
+
+      // 가로형: 바 끝단 바깥쪽 라벨(top-outside) 표시 시 우측 잘림 방지 여유 확보
+      const labelPos = this.options.labels?.position || 'top-outside';
+      if (
+        this.options.padding?.right === undefined &&
+        this.options.labels?.visible &&
+        labelPos === 'top-outside'
+      ) {
+        rightPad = Math.max(rightPad, 44 + (reserved.right ?? 0));
+      }
+    }
+
+    const hasTopTitle = Boolean(
+      normalizeAxisTitle(horizontal ? this.options.xAxis?.title : this.options.yAxis?.title)
+    );
+    const hasBottomTitle = Boolean(
+      normalizeAxisTitle(horizontal ? this.options.yAxis?.title : this.options.xAxis?.title)
+    );
     const topWithLegend = responsiveBase.top + (reserved.top ?? 0);
     return {
-      top: hasYTitle ? Math.max(topWithLegend, (reserved.top ?? 0) + 28) : topWithLegend,
-      right: responsiveBase.right + (reserved.right ?? 0),
-      bottom: responsiveBase.bottom + (reserved.bottom ?? 0) + (hasXTitle ? 16 : 0),
-      left: responsiveBase.left + (reserved.left ?? 0),
+      top: hasTopTitle ? Math.max(topWithLegend, (reserved.top ?? 0) + 28) : topWithLegend,
+      right: rightPad,
+      bottom: responsiveBase.bottom + (reserved.bottom ?? 0) + (hasBottomTitle ? 16 : 0),
+      left: leftPad,
     };
   }
 
   private syncScaleRanges(): void {
     if (this.width <= 0 || this.height <= 0) return;
     const eff = this.getEffectivePadding();
-    this.xScale.range([eff.left, Math.max(eff.left + 20, this.width - eff.right)]);
-    this.yScale.range([Math.max(eff.top + 20, this.height - eff.bottom), eff.top]);
+    if (this.isHorizontal()) {
+      this.xScale.range([eff.top, Math.max(eff.top + 20, this.height - eff.bottom)]);
+      this.yScale.range([eff.left, Math.max(eff.left + 20, this.width - eff.right)]);
+    } else {
+      this.xScale.range([eff.left, Math.max(eff.left + 20, this.width - eff.right)]);
+      this.yScale.range([Math.max(eff.top + 20, this.height - eff.bottom), eff.top]);
+    }
   }
 
   /**
@@ -524,6 +574,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
 
     const effPadding = this.getEffectivePadding();
     const isMulti = this.isMultiSeries();
+    const horizontal = this.isHorizontal();
 
     // 1. Background 레이어: 격자선 및 축 렌더링 (애니메이션 중에도 1회만 고정 렌더링)
     const bgCtx = this.layerManager.getContext('background');
@@ -543,7 +594,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       effPadding,
       this.xScale,
       this.height,
-      this.options.yAxis?.tickCount
+      this.options.yAxis?.tickCount,
+      horizontal
     );
     Annotations.render(
       bgCtx,
@@ -555,10 +607,16 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       this.width,
       this.height,
       effPadding,
-      annotationFont
+      annotationFont,
+      horizontal
     );
-    Axis.renderYAxis(bgCtx, yAxisOpt, this.yScale, effPadding);
-    Axis.renderXAxis(bgCtx, xAxisOpt, this.xScale, this.activeData, this.height, effPadding);
+    if (horizontal) {
+      Axis.renderCategoryYAxis(bgCtx, xAxisOpt, this.xScale, this.activeData, effPadding);
+      Axis.renderValueXAxis(bgCtx, yAxisOpt, this.yScale, this.height, effPadding);
+    } else {
+      Axis.renderYAxis(bgCtx, yAxisOpt, this.yScale, effPadding);
+      Axis.renderXAxis(bgCtx, xAxisOpt, this.xScale, this.activeData, this.height, effPadding);
+    }
 
     const seriesCtx = this.layerManager.getContext('series');
 
@@ -582,7 +640,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
           this.width,
           this.height,
           effPadding,
-          annotationFont
+          annotationFont,
+          horizontal
         );
         if (progress >= 1) {
           this.renderHoverState();
@@ -606,7 +665,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         this.width,
         this.height,
         effPadding,
-        annotationFont
+        annotationFont,
+        horizontal
       );
       this.renderHoverState();
     }
@@ -632,7 +692,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       const mouseY = e.clientY - rect.top;
 
       if (this.isDragging) {
-        this.handlePan(mouseX);
+        this.handlePan(this.isHorizontal() ? mouseY : mouseX);
         return;
       }
 
@@ -660,7 +720,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         if (e.button !== 0) return; // 마우스 좌클릭만 처리
         this.isDragging = true;
         const rect = interactionCanvas.getBoundingClientRect();
-        this.dragStartX = e.clientX - rect.left;
+        this.dragStartX = this.isHorizontal() ? e.clientY - rect.top : e.clientX - rect.left;
         this.dragStartView = this.xScale.getViewport();
       });
 
@@ -684,7 +744,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         const rect = interactionCanvas.getBoundingClientRect();
         const tx = touch.clientX - rect.left;
         const ty = touch.clientY - rect.top;
-        this.dragStartX = tx;
+        this.dragStartX = this.isHorizontal() ? ty : tx;
         this.dragStartView = this.xScale.getViewport();
         this.handleHover(tx, ty);
       },
@@ -702,7 +762,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         const [vStart, vEnd] = this.xScale.getViewport();
         const isZoomedIn = vStart > 0 || vEnd < Math.max(0, this.activeData.length - 1);
         if (isZoomedIn && this.options.pan?.enabled !== false) {
-          this.handlePan(tx);
+          this.handlePan(this.isHorizontal() ? ty : tx);
         } else {
           this.handleHover(tx, ty);
         }
@@ -733,8 +793,10 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       return;
     }
 
+    const horizontal = this.isHorizontal();
+
     // O(1) 초고속 인덱스 역산!
-    const index = this.xScale.invert(mouseX);
+    const index = this.xScale.invert(horizontal ? mouseY : mouseX);
     const slotItem = this.activeData[index];
 
     if (!slotItem) {
@@ -761,8 +823,11 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
 
       const minX = Math.min(...geoms.map((g) => g.x));
       const maxX = Math.max(...geoms.map((g) => g.x + g.width));
+      const minY = Math.min(...geoms.map((g) => g.y));
+      const maxY = Math.max(...geoms.map((g) => g.y + g.height));
 
-      if (mouseX < minX || mouseX > maxX) {
+      const outsideSlot = horizontal ? mouseY < minY || mouseY > maxY : mouseX < minX || mouseX > maxX;
+      if (outsideSlot) {
         if (this.hoveredIndex !== null || this.hoveredSeriesKey !== null) {
           this.hoveredIndex = null;
           this.hoveredSeriesKey = null;
@@ -779,6 +844,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         hitGeom = geoms.find(
           (g) => mouseX >= g.x && mouseX <= g.x + g.width && mouseY >= g.y && mouseY <= g.y + g.height
         );
+      } else if (horizontal) {
+        hitGeom = geoms.find((g) => mouseY >= g.y && mouseY <= g.y + g.height);
       } else {
         hitGeom = geoms.find((g) => mouseX >= g.x && mouseX <= g.x + g.width);
       }
@@ -797,11 +864,31 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         });
       }
 
-      const topY = Math.min(...geoms.map((g) => g.y));
+      const topY = minY;
       const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+      const tipX = horizontal
+        ? hitGeom && !isStacked
+          ? hitGeom.x + hitGeom.width
+          : maxX
+        : hitGeom && !isStacked
+          ? hitGeom.x + hitGeom.width / 2
+          : centerX;
+      const tipY = horizontal
+        ? hitGeom && !isStacked
+          ? hitGeom.y + hitGeom.height / 2
+          : centerY
+        : hitGeom && !isStacked
+          ? hitGeom.y
+          : topY;
 
       if (this.options.tooltip?.shared === false && hitGeom) {
-        this.tooltip.show(hitGeom.x + hitGeom.width / 2, hitGeom.y, hitGeom.item, index);
+        this.tooltip.show(
+          horizontal ? hitGeom.x + hitGeom.width : hitGeom.x + hitGeom.width / 2,
+          horizontal ? hitGeom.y + hitGeom.height / 2 : hitGeom.y,
+          hitGeom.item,
+          index
+        );
       } else {
         const entries: TooltipEntry[] = geoms.map((g) => ({
           seriesKey: g.seriesKey || '',
@@ -815,8 +902,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         const totalSum = geoms.reduce((acc, g) => acc + g.item.value, 0);
         const showTotal = this.barSeries.getMode() === 'stacked' && geoms.length > 1;
         this.tooltip.showMulti(
-          hitGeom && !isStacked ? hitGeom.x + hitGeom.width / 2 : centerX,
-          hitGeom && !isStacked ? hitGeom.y : topY,
+          tipX,
+          tipY,
           slotItem.label,
           entries,
           index,
@@ -829,17 +916,30 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
 
     const geom = this.barSeries.getBarGeometry(slotItem, index, this.xScale, this.yScale);
 
-    // 마우스가 바의 가로 폭(얇은 바의 경우 최소 12px 히트 영역 보장) 안에 위치하는지 판정
-    const hitPad = geom.width < 12 ? (12 - geom.width) / 2 : 0;
-    const isInsideBarX = mouseX >= geom.x - hitPad && mouseX <= geom.x + geom.width + hitPad;
-    if (isInsideBarX) {
+    // 마우스가 바의 두께 범위(얇은 바의 경우 최소 12px 히트 영역 보장) 안에 위치하는지 판정
+    const isInsideBar = horizontal
+      ? (() => {
+          const hitPad = geom.height < 12 ? (12 - geom.height) / 2 : 0;
+          return mouseY >= geom.y - hitPad && mouseY <= geom.y + geom.height + hitPad;
+        })()
+      : (() => {
+          const hitPad = geom.width < 12 ? (12 - geom.width) / 2 : 0;
+          return mouseX >= geom.x - hitPad && mouseX <= geom.x + geom.width + hitPad;
+        })();
+
+    if (isInsideBar) {
       if (this.hoveredIndex !== index) {
         this.hoveredIndex = index;
         this.legend.setHoveredKey(this.getItemLegendKey(slotItem, index));
         this.renderHoverState(geom);
         this.emit('hover', { item: slotItem, index, geometry: geom });
       }
-      this.tooltip.show(geom.x + geom.width / 2, geom.y, slotItem, index);
+      if (horizontal) {
+        const anchorX = slotItem.value < 0 ? geom.x : geom.x + geom.width;
+        this.tooltip.show(anchorX, geom.y + geom.height / 2, slotItem, index);
+      } else {
+        this.tooltip.show(geom.x + geom.width / 2, geom.y, slotItem, index);
+      }
     } else {
       if (this.hoveredIndex !== null) {
         this.hoveredIndex = null;
@@ -972,9 +1072,16 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
     // 마우스 커서의 상대적 위치 비율을 계산하여 커서 위치 중심으로 줌
     const effPadding = this.getEffectivePadding();
     const rect = this.layerManager.getCanvas('interaction').getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const plotWidth = Math.max(1, this.width - effPadding.left - effPadding.right);
-    const mouseRatio = Math.max(0, Math.min(1, (mouseX - effPadding.left) / plotWidth));
+    let mouseRatio: number;
+    if (this.isHorizontal()) {
+      const mouseY = e.clientY - rect.top;
+      const plotHeight = Math.max(1, this.height - effPadding.top - effPadding.bottom);
+      mouseRatio = Math.max(0, Math.min(1, (mouseY - effPadding.top) / plotHeight));
+    } else {
+      const mouseX = e.clientX - rect.left;
+      const plotWidth = Math.max(1, this.width - effPadding.left - effPadding.right);
+      mouseRatio = Math.max(0, Math.min(1, (mouseX - effPadding.left) / plotWidth));
+    }
 
     const change = newCount - currentCount;
     let newStart = Math.round(start - change * mouseRatio);
@@ -1000,7 +1107,9 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
     const hasNewData = Boolean(options.data || options.series || options.xLabels);
     const hasModeChange = Boolean(
       options.bar &&
-        (options.bar.mode !== undefined || options.bar.stacked !== undefined)
+        (options.bar.mode !== undefined ||
+          options.bar.stacked !== undefined ||
+          options.bar.orientation !== undefined)
     );
 
     if (options.data !== undefined) {
@@ -1101,9 +1210,15 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
     const svgW = Math.max(120, exportOptions?.width || this.width || 640);
     const svgH = Math.max(120, exportOptions?.height || this.height || 400);
     const effPadding = this.getEffectivePadding(svgW, svgH);
+    const horizontal = this.isHorizontal();
 
-    this.xScale.range([effPadding.left, Math.max(effPadding.left + 20, svgW - effPadding.right)]);
-    this.yScale.range([Math.max(effPadding.top + 20, svgH - effPadding.bottom), effPadding.top]);
+    if (horizontal) {
+      this.xScale.range([effPadding.top, Math.max(effPadding.top + 20, svgH - effPadding.bottom)]);
+      this.yScale.range([effPadding.left, Math.max(effPadding.left + 20, svgW - effPadding.right)]);
+    } else {
+      this.xScale.range([effPadding.left, Math.max(effPadding.left + 20, svgW - effPadding.right)]);
+      this.yScale.range([Math.max(effPadding.top + 20, svgH - effPadding.bottom), effPadding.top]);
+    }
 
     const defs: string[] = [];
     const body: string[] = [];
@@ -1123,7 +1238,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         effPadding,
         this.xScale,
         svgH,
-        this.options.yAxis?.tickCount
+        this.options.yAxis?.tickCount,
+        horizontal
       );
       if (gridSvg) body.push(gridSvg);
     }
@@ -1138,7 +1254,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         svgW,
         svgH,
         effPadding,
-        annotationFont
+        annotationFont,
+        horizontal
       );
       if (backAnnSvg) body.push(backAnnSvg);
     }
@@ -1150,7 +1267,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       this.yScale,
       this.activeData,
       svgH,
-      effPadding
+      effPadding,
+      horizontal
     );
     if (axesSvg) body.push(axesSvg);
 
@@ -1174,7 +1292,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
         svgW,
         svgH,
         effPadding,
-        annotationFont
+        annotationFont,
+        horizontal
       );
       if (frontAnnSvg) body.push(frontAnnSvg);
     }

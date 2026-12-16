@@ -434,13 +434,18 @@ export function buildSvgGridGroup(
   padding: Padding,
   xScale?: BandScale,
   chartHeight?: number,
-  yTickCount?: number
+  yTickCount?: number,
+  horizontal: boolean = false
 ): string {
   const left = padding.left;
   const right = chartWidth - padding.right;
   const [yRangeBottom, yRangeTop] = yScale.range();
-  const top = Math.min(yRangeTop, yRangeBottom);
-  const bottom = chartHeight ? chartHeight - padding.bottom : Math.max(yRangeTop, yRangeBottom);
+  const top = horizontal ? padding.top : Math.min(yRangeTop, yRangeBottom);
+  const bottom = chartHeight
+    ? chartHeight - padding.bottom
+    : horizontal
+      ? padding.top
+      : Math.max(yRangeTop, yRangeBottom);
   const plotW = Math.max(0, right - left);
   const plotH = Math.max(0, bottom - top);
 
@@ -453,7 +458,39 @@ export function buildSvgGridGroup(
     const opAttr = parsedBand.opacity < 0.999 ? ` fill-opacity="${fmt(parsedBand.opacity)}"` : '';
     const dir = options.alternateBand.direction || 'horizontal';
 
-    if (dir === 'vertical' && xScale) {
+    if (horizontal) {
+      if (dir === 'vertical' && ticks.length >= 2) {
+        for (let i = 0; i < ticks.length - 1; i++) {
+          if (i % 2 === 0) {
+            const x1 = yScale.scale(ticks[i]);
+            const x2 = yScale.scale(ticks[i + 1]);
+            const bandLeft = Math.max(left, Math.min(x1, x2));
+            const bandRight = Math.min(right, Math.max(x1, x2));
+            if (bandRight > bandLeft) {
+              els.push(
+                `<rect id="Grid Band X (${i})" x="${fmt(bandLeft)}" y="${fmt(top)}" width="${fmt(bandRight - bandLeft)}" height="${fmt(plotH)}" fill="${escapeXml(parsedBand.color)}"${opAttr} />`
+              );
+            }
+          }
+        }
+      } else if (xScale) {
+        const [start, end] = xScale.getViewport();
+        const step = xScale.step();
+        const bw = xScale.bandwidth();
+        for (let i = start; i <= end; i++) {
+          if (i % 2 === 1) {
+            const slotY = xScale.scale(i) - (step - bw) / 2;
+            const clampedY = Math.max(top, slotY);
+            const clampedH = Math.min(bottom, slotY + step) - clampedY;
+            if (clampedH > 0) {
+              els.push(
+                `<rect id="Grid Band Y (${i})" x="${fmt(left)}" y="${fmt(clampedY)}" width="${fmt(plotW)}" height="${fmt(clampedH)}" fill="${escapeXml(parsedBand.color)}"${opAttr} />`
+              );
+            }
+          }
+        }
+      }
+    } else if (dir === 'vertical' && xScale) {
       const [start, end] = xScale.getViewport();
       const step = xScale.step();
       const bw = xScale.bandwidth();
@@ -484,7 +521,7 @@ export function buildSvgGridGroup(
     }
   }
 
-  // 2. 수평(Y) 격자선
+  // 2. 수치 축 격자선 (세로 차트: 수평선 / 가로 차트: 수직선)
   const yGrid = options?.y ?? { visible: true, color: '#1E293B', lineWidth: 1, lineDash: [3, 3] };
   if (yGrid.visible !== false) {
     const parsedColor = parseSvgColor(yGrid.color || '#1E293B');
@@ -494,14 +531,23 @@ export function buildSvgGridGroup(
     const opacityAttr = totalOpacity < 0.999 ? ` stroke-opacity="${fmt(totalOpacity)}"` : '';
 
     for (const tick of ticks) {
-      const y = Math.round(yScale.scale(tick)) + 0.5;
-      els.push(
-        `<line id="Grid Line (${tick})" x1="${fmt(left)}" y1="${fmt(y)}" x2="${fmt(right)}" y2="${fmt(y)}" stroke="${escapeXml(parsedColor.color)}"${opacityAttr} stroke-width="${fmt(yGrid.lineWidth || 1)}"${dashAttr} />`
-      );
+      if (horizontal) {
+        const x = Math.round(yScale.scale(tick)) + 0.5;
+        if (x >= left && x <= right) {
+          els.push(
+            `<line id="Grid Line X (${tick})" x1="${fmt(x)}" y1="${fmt(top)}" x2="${fmt(x)}" y2="${fmt(bottom)}" stroke="${escapeXml(parsedColor.color)}"${opacityAttr} stroke-width="${fmt(yGrid.lineWidth || 1)}"${dashAttr} />`
+          );
+        }
+      } else {
+        const y = Math.round(yScale.scale(tick)) + 0.5;
+        els.push(
+          `<line id="Grid Line (${tick})" x1="${fmt(left)}" y1="${fmt(y)}" x2="${fmt(right)}" y2="${fmt(y)}" stroke="${escapeXml(parsedColor.color)}"${opacityAttr} stroke-width="${fmt(yGrid.lineWidth || 1)}"${dashAttr} />`
+        );
+      }
     }
   }
 
-  // 3. 수직(X) 격자선
+  // 3. 카테고리 축 격자선 (세로 차트: 수직선 / 가로 차트: 수평선)
   const xGrid = options?.x;
   if (xGrid?.visible && xScale) {
     const [start, end] = xScale.getViewport();
@@ -513,11 +559,20 @@ export function buildSvgGridGroup(
     const opacityAttr = totalOpacity < 0.999 ? ` stroke-opacity="${fmt(totalOpacity)}"` : '';
 
     for (let i = start; i <= end; i++) {
-      const x = Math.round(xScale.scale(i) + bandwidth / 2) + 0.5;
-      if (x >= left && x <= right) {
-        els.push(
-          `<line id="Grid Line X (${i})" x1="${fmt(x)}" y1="${fmt(top)}" x2="${fmt(x)}" y2="${fmt(bottom)}" stroke="${escapeXml(parsedColor.color)}"${opacityAttr} stroke-width="${fmt(xGrid.lineWidth || 1)}"${dashAttr} />`
-        );
+      if (horizontal) {
+        const y = Math.round(xScale.scale(i) + bandwidth / 2) + 0.5;
+        if (y >= top && y <= bottom) {
+          els.push(
+            `<line id="Grid Line (${i})" x1="${fmt(left)}" y1="${fmt(y)}" x2="${fmt(right)}" y2="${fmt(y)}" stroke="${escapeXml(parsedColor.color)}"${opacityAttr} stroke-width="${fmt(xGrid.lineWidth || 1)}"${dashAttr} />`
+          );
+        }
+      } else {
+        const x = Math.round(xScale.scale(i) + bandwidth / 2) + 0.5;
+        if (x >= left && x <= right) {
+          els.push(
+            `<line id="Grid Line X (${i})" x1="${fmt(x)}" y1="${fmt(top)}" x2="${fmt(x)}" y2="${fmt(bottom)}" stroke="${escapeXml(parsedColor.color)}"${opacityAttr} stroke-width="${fmt(xGrid.lineWidth || 1)}"${dashAttr} />`
+          );
+        }
       }
     }
   }
@@ -636,7 +691,8 @@ export function buildSvgAnnotationsGroup(
   chartWidth: number,
   chartHeight: number,
   padding: Padding,
-  defaultFont?: string
+  defaultFont?: string,
+  horizontal: boolean = false
 ): string {
   if (!options) return '';
 
@@ -647,7 +703,7 @@ export function buildSvgAnnotationsGroup(
   const plotLeft = padding.left;
   const plotRight = chartWidth - padding.right;
   const [yRangeBottom, yRangeTop] = yScale.range();
-  const plotTop = Math.min(yRangeTop, yRangeBottom);
+  const plotTop = horizontal ? padding.top : Math.min(yRangeTop, yRangeBottom);
   const plotBottom = Math.max(plotTop, chartHeight - padding.bottom);
   const plotW = Math.max(0, plotRight - plotLeft);
   const plotH = Math.max(0, plotBottom - plotTop);
@@ -660,6 +716,7 @@ export function buildSvgAnnotationsGroup(
   // 1. Reference Bands
   bands.forEach((band, idx) => {
     const axis = band.axis ?? 'y';
+    const isVisualHorizontalBand = horizontal ? axis === 'x' : axis === 'y';
     let rx = plotLeft;
     let ry = plotTop;
     let rw = plotW;
@@ -674,24 +731,40 @@ export function buildSvgAnnotationsGroup(
       ) {
         return;
       }
-      const y1 = yScale.scale(band.from);
-      const y2 = yScale.scale(band.to);
-      const clampedTop = Math.max(plotTop, Math.min(y1, y2));
-      const clampedBottom = Math.min(plotBottom, Math.max(y1, y2));
-      if (clampedBottom <= clampedTop) return;
-      ry = clampedTop;
-      rh = clampedBottom - clampedTop;
+      const p1 = yScale.scale(band.from);
+      const p2 = yScale.scale(band.to);
+      if (horizontal) {
+        const clampedLeft = Math.max(plotLeft, Math.min(p1, p2));
+        const clampedRight = Math.min(plotRight, Math.max(p1, p2));
+        if (clampedRight <= clampedLeft) return;
+        rx = clampedLeft;
+        rw = clampedRight - clampedLeft;
+      } else {
+        const clampedTop = Math.max(plotTop, Math.min(p1, p2));
+        const clampedBottom = Math.min(plotBottom, Math.max(p1, p2));
+        if (clampedBottom <= clampedTop) return;
+        ry = clampedTop;
+        rh = clampedBottom - clampedTop;
+      }
     } else {
       const idxFrom = resolveXAnnotationIndex(band.from, data);
       const idxTo = resolveXAnnotationIndex(band.to, data);
       if (idxFrom === null || idxTo === null) return;
       const bounds = resolveXAnnotationBandBounds(idxFrom, idxTo, xScale);
       if (!bounds) return;
-      const clampedLeft = Math.max(plotLeft, bounds[0]);
-      const clampedRight = Math.min(plotRight, bounds[1]);
-      if (clampedRight <= clampedLeft) return;
-      rx = clampedLeft;
-      rw = clampedRight - clampedLeft;
+      if (horizontal) {
+        const clampedTop = Math.max(plotTop, bounds[0]);
+        const clampedBottom = Math.min(plotBottom, bounds[1]);
+        if (clampedBottom <= clampedTop) return;
+        ry = clampedTop;
+        rh = clampedBottom - clampedTop;
+      } else {
+        const clampedLeft = Math.max(plotLeft, bounds[0]);
+        const clampedRight = Math.min(plotRight, bounds[1]);
+        if (clampedRight <= clampedLeft) return;
+        rx = clampedLeft;
+        rw = clampedRight - clampedLeft;
+      }
     }
 
     const baseColorStr = band.color || '#10B981';
@@ -710,9 +783,10 @@ export function buildSvgAnnotationsGroup(
       strokeAttr = ` stroke="${escapeXml(parsedBorder.color)}"${borderOpAttr} stroke-width="${fmt(band.borderWidth)}"${dashAttr}`;
     }
 
+    const visualAxisTag = isVisualHorizontalBand ? 'Y' : 'X';
     const bandId =
       band.id ||
-      `Ref Band (${axis.toUpperCase()}: ${String(band.from)}-${String(band.to)}${idx > 0 ? ` #${idx + 1}` : ''})`;
+      `Ref Band (${visualAxisTag}: ${String(band.from)}-${String(band.to)}${idx > 0 ? ` #${idx + 1}` : ''})`;
 
     els.push(
       `<rect id="${escapeXml(bandId)}" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" fill="${escapeXml(parsedFill.color)}"${fillOpAttr}${strokeAttr} />`
@@ -721,7 +795,7 @@ export function buildSvgAnnotationsGroup(
     const labelOpt = normalizeAnnotationLabel(band.label);
     if (labelOpt && labelOpt.text) {
       const offset = labelOpt.offset ?? 6;
-      if (axis === 'y') {
+      if (isVisualHorizontalBand) {
         const align: AnnotationLabelAlign = labelOpt.align ?? 'end';
         const anchorX =
           align === 'start' ? rx + offset : align === 'center' ? rx + rw / 2 : rx + rw - offset;
@@ -769,6 +843,7 @@ export function buildSvgAnnotationsGroup(
   // 2. Reference Lines
   lines.forEach((line, idx) => {
     const axis = line.axis ?? 'y';
+    const isVisualHorizontalLine = horizontal ? axis === 'x' : axis === 'y';
     const baseColorStr = line.color || '#EF4444';
     const parsedStroke = parseSvgColor(baseColorStr);
     const lineWidth = line.lineWidth ?? 1.5;
@@ -779,12 +854,21 @@ export function buildSvgAnnotationsGroup(
     const dashAttr = dash.length > 0 ? ` stroke-dasharray="${dash.join(' ')}"` : '';
     const labelOpt = normalizeAnnotationLabel(line.label);
 
+    let coord: number | null = null;
     if (axis === 'y') {
       if (typeof line.value !== 'number' || !Number.isFinite(line.value)) return;
-      const rawY = yScale.scale(line.value);
-      if (!Number.isFinite(rawY) || rawY < plotTop - 0.5 || rawY > plotBottom + 0.5) return;
-      const y = Math.round(rawY) + 0.5;
-      const lineId = line.id || `Ref Line (Y: ${line.value}${idx > 0 ? ` #${idx + 1}` : ''})`;
+      coord = yScale.scale(line.value);
+    } else {
+      const dataIdx = resolveXAnnotationIndex(line.value, data);
+      if (dataIdx === null) return;
+      coord = resolveXAnnotationCoord(dataIdx, xScale);
+    }
+    if (coord === null || !Number.isFinite(coord)) return;
+
+    if (isVisualHorizontalLine) {
+      if (coord < plotTop - 0.5 || coord > plotBottom + 0.5) return;
+      const y = Math.round(coord) + 0.5;
+      const lineId = line.id || `Ref Line (Y: ${String(line.value)}${idx > 0 ? ` #${idx + 1}` : ''})`;
 
       els.push(
         `<line id="${escapeXml(lineId)}" x1="${fmt(plotLeft)}" y1="${fmt(y)}" x2="${fmt(plotRight)}" y2="${fmt(y)}" stroke="${escapeXml(parsedStroke.color)}"${opAttr} stroke-width="${fmt(lineWidth)}"${dashAttr} />`
@@ -796,7 +880,7 @@ export function buildSvgAnnotationsGroup(
         const parsedFont = parseCssFont(labelOpt.font || fallbackFont);
         const padY = labelOpt.backgroundColor ? (labelOpt.padding?.y ?? 2) * 2 + 2 : 0;
         const estLabelH = parsedFont.fontSize + padY;
-        const placeBelow = rawY - offset - estLabelH < plotTop;
+        const placeBelow = coord - offset - estLabelH < plotTop;
 
         const anchorX =
           align === 'start'
@@ -806,7 +890,7 @@ export function buildSvgAnnotationsGroup(
               : plotRight - 6;
         const svgAlign: 'left' | 'center' | 'right' =
           align === 'start' ? 'left' : align === 'center' ? 'center' : 'right';
-        const anchorY = placeBelow ? rawY + offset : rawY - offset;
+        const anchorY = placeBelow ? coord + offset : coord - offset;
         const svgBaseline: 'top' | 'middle' | 'bottom' = placeBelow ? 'top' : 'bottom';
 
         appendSvgAnnotationLabel(
@@ -825,12 +909,9 @@ export function buildSvgAnnotationsGroup(
       return;
     }
 
-    // axis === 'x'
-    const dataIdx = resolveXAnnotationIndex(line.value, data);
-    if (dataIdx === null) return;
-    const rawX = resolveXAnnotationCoord(dataIdx, xScale);
-    if (rawX === null || rawX < plotLeft - 0.5 || rawX > plotRight + 0.5) return;
-    const x = Math.round(rawX) + 0.5;
+    // Visual vertical line
+    if (coord < plotLeft - 0.5 || coord > plotRight + 0.5) return;
+    const x = Math.round(coord) + 0.5;
     const lineId = line.id || `Ref Line (X: ${String(line.value)}${idx > 0 ? ` #${idx + 1}` : ''})`;
 
     els.push(
@@ -843,9 +924,9 @@ export function buildSvgAnnotationsGroup(
       const parsedFont = parseCssFont(labelOpt.font || fallbackFont);
       const estW = estimateSvgTextWidth(labelOpt.text, parsedFont.fontSize);
       const padX = labelOpt.backgroundColor ? (labelOpt.padding?.x ?? 6) * 2 : 0;
-      const placeLeft = rawX + offset + estW + padX > plotRight;
+      const placeLeft = coord + offset + estW + padX > plotRight;
 
-      const anchorX = placeLeft ? rawX - offset : rawX + offset;
+      const anchorX = placeLeft ? coord - offset : coord + offset;
       const svgAlign: 'left' | 'center' | 'right' = placeLeft ? 'right' : 'left';
       const anchorY =
         align === 'end'
@@ -886,9 +967,154 @@ export function buildSvgAxesGroups(
   yScale: LinearScale,
   data: DataItem[],
   chartHeight: number,
-  padding: Padding
+  padding: Padding,
+  horizontal: boolean = false
 ): string {
   const groups: string[] = [];
+
+  if (horizontal) {
+    // 1. 좌측 카테고리 Y-Axis (xAxisOpt + BandScale)
+    if (xAxisOpt?.visible !== false) {
+      const [start, end] = xScale.getViewport();
+      const count = end - start + 1;
+      if (count > 0 && data.length > 0) {
+        const font = xAxisOpt?.font || '11px Pretendard, sans-serif';
+        const parsedFont = parseCssFont(font);
+        const labelColor = xAxisOpt?.labelColor || '#64748B';
+        const labelOffset = xAxisOpt?.labelOffset ?? 8;
+        const x = padding.left - labelOffset;
+        const bandwidth = xScale.bandwidth();
+        const step = xScale.step();
+
+        let labelInterval = Math.max(1, Math.ceil((parsedFont.fontSize + 4) / (step || 1)));
+        if (
+          typeof xAxisOpt?.tickCount === 'number' &&
+          Number.isFinite(xAxisOpt.tickCount) &&
+          xAxisOpt.tickCount > 0
+        ) {
+          labelInterval = Math.max(labelInterval, Math.ceil(count / Math.max(1, Math.round(xAxisOpt.tickCount))));
+        }
+
+        const yEls: string[] = [];
+        const axisColor = xAxisOpt?.color || '#1E293B';
+        const axisWidth = xAxisOpt?.lineWidth ?? 1;
+        if (axisWidth > 0) {
+          const [r0, r1] = xScale.range();
+          const parsedAxisColor = parseSvgColor(axisColor);
+          yEls.push(
+            `<line id="Y-Axis Line" x1="${fmt(padding.left)}" y1="${fmt(r0)}" x2="${fmt(padding.left)}" y2="${fmt(r1)}" stroke="${escapeXml(parsedAxisColor.color)}" stroke-width="${fmt(axisWidth)}" />`
+          );
+        }
+
+        for (let i = start; i <= end; i += labelInterval) {
+          const item = data[i];
+          if (!item) continue;
+          const centerY = xScale.scale(i) + bandwidth / 2;
+          const text = xAxisOpt?.formatter ? xAxisOpt.formatter(item.label) : item.label;
+          yEls.push(
+            svgTextElement({
+              id: `Y-Tick: ${text}`,
+              x,
+              y: centerY,
+              text,
+              font,
+              fill: labelColor,
+              align: 'right',
+              baseline: 'middle',
+            })
+          );
+        }
+
+        const catTitleOpt = normalizeAxisTitle(xAxisOpt?.title);
+        if (catTitleOpt) {
+          const [r0, r1] = xScale.range();
+          const plotTop = Math.min(r0, r1);
+          const titleOffset = catTitleOpt.offset ?? 10;
+          const titleY = Math.max(12, plotTop - titleOffset);
+          yEls.push(
+            svgTextElement({
+              id: 'Y-Axis Title',
+              x: Math.max(6, padding.left - labelOffset),
+              y: titleY,
+              text: catTitleOpt.text,
+              font: catTitleOpt.font || font,
+              fill: catTitleOpt.color || labelColor,
+              align: 'left',
+              baseline: 'bottom',
+            })
+          );
+        }
+
+        groups.push(`<g id="Y-Axis">\n    ${yEls.join('\n    ')}\n  </g>`);
+      }
+    }
+
+    // 2. 하단 수치 X-Axis (yAxisOpt + LinearScale)
+    if (yAxisOpt?.visible !== false) {
+      const tickCount = normalizeAxisTickCount(yAxisOpt?.tickCount, 5);
+      const ticks = yScale.ticks(tickCount);
+      const font = yAxisOpt?.font || '11px Pretendard, sans-serif';
+      const labelColor = yAxisOpt?.labelColor || '#94A3B8';
+      const labelOffset = yAxisOpt?.labelOffset ?? 10;
+      const y = chartHeight - padding.bottom + labelOffset;
+      const [rangeX0, rangeX1] = yScale.range();
+
+      const xEls: string[] = [];
+      if (yAxisOpt?.lineWidth && yAxisOpt.lineWidth > 0) {
+        const baselineY = chartHeight - padding.bottom;
+        const parsedAxisColor = parseSvgColor(yAxisOpt.color || '#CBD5E1');
+        xEls.push(
+          `<line id="X-Axis Baseline" x1="${fmt(rangeX0)}" y1="${fmt(baselineY)}" x2="${fmt(rangeX1)}" y2="${fmt(baselineY)}" stroke="${escapeXml(parsedAxisColor.color)}" stroke-width="${fmt(yAxisOpt.lineWidth)}" />`
+        );
+      }
+
+      const parsedTickFont = parseCssFont(font);
+      let lastRightEdge = -Infinity;
+      for (const tick of ticks) {
+        const x = yScale.scale(tick);
+        const text = yAxisOpt?.formatter ? yAxisOpt.formatter(tick) : tick.toLocaleString();
+        const estW = estimateSvgTextWidth(text, parsedTickFont.fontSize);
+        if (x - estW / 2 < lastRightEdge + 6) continue;
+        lastRightEdge = x + estW / 2;
+        xEls.push(
+          svgTextElement({
+            id: `X-Tick: ${text}`,
+            x,
+            y,
+            text,
+            font,
+            fill: labelColor,
+            align: 'center',
+            baseline: 'top',
+          })
+        );
+      }
+
+      const valTitleOpt = normalizeAxisTitle(yAxisOpt?.title);
+      if (valTitleOpt) {
+        const parsedTitleFont = parseCssFont(valTitleOpt.font || font);
+        const titleOffset = valTitleOpt.offset ?? 6;
+        const desiredBottomY = y + parsedTickFont.fontSize + titleOffset + parsedTitleFont.fontSize;
+        const titleY = Math.min(chartHeight - 4, desiredBottomY);
+        xEls.push(
+          svgTextElement({
+            id: 'X-Axis Title',
+            x: (rangeX0 + rangeX1) / 2,
+            y: titleY,
+            text: valTitleOpt.text,
+            font: valTitleOpt.font || font,
+            fill: valTitleOpt.color || labelColor,
+            align: 'center',
+            baseline: 'bottom',
+          })
+        );
+      }
+
+      groups.push(`<g id="X-Axis">\n    ${xEls.join('\n    ')}\n  </g>`);
+    }
+
+    return groups.join('\n  ');
+  }
 
   // 1. Y-Axis
   if (yAxisOpt?.visible !== false) {

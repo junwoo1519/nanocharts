@@ -1,4 +1,4 @@
-const NANOCHARTS_BUILD_META = {"version":"0.1.24","buildId":"0.1.24-1797309485837","buildTime":1797309485837,"builtAt":"2026-12-15T04:38:05.837Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
+const NANOCHARTS_BUILD_META = {"version":"0.1.25","buildId":"0.1.25-1797387018844","buildTime":1797387018844,"builtAt":"2026-12-16T02:10:18.844Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
 /**
  * @fileoverview NanoCharts Figma Plugin Sandbox Controller (code.ts)
  *
@@ -305,10 +305,11 @@ function computePaddingForCodegen(state) {
     const isCompact = (state.exportW || 640) < 420;
     const hasLegend = legendPos !== 'none';
     const isPieOrFunnel = state.chartType === 'donut' || state.chartType === 'pie' || state.chartType === 'funnel';
+    const isHorizontalBar = state.chartType === 'bar' && state.barOrientation === 'horizontal';
     let top = Math.max(16, basePad + (hasLegend && legendPos.startsWith('top') ? 22 : 6));
-    let right = Math.max(16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : 0));
+    let right = Math.max(16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : isHorizontalBar ? 20 : 0));
     let bottom = Math.max(isPieOrFunnel ? 18 : 34, basePad + (hasLegend && legendPos.startsWith('bottom') ? 28 : isPieOrFunnel ? 0 : 12));
-    let left = Math.max(isPieOrFunnel ? 16 : isCompact ? 34 : 44, basePad + (hasLegend && legendPos.startsWith('left') ? 88 : isPieOrFunnel ? 0 : 18));
+    let left = Math.max(isPieOrFunnel ? 16 : isHorizontalBar ? 56 : isCompact ? 34 : 44, basePad + (hasLegend && legendPos.startsWith('left') ? 88 : isPieOrFunnel ? 0 : isHorizontalBar ? 32 : 18));
     if (isCompact) {
         top = Math.round(top * 0.85);
         right = Math.round(right * 0.85);
@@ -322,7 +323,7 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
     var _a, _b, _c, _d, _e, _f, _g;
     const liveW = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.width) || rawState.exportW || 640);
     const liveH = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.height) || rawState.exportH || 400);
-    const state = Object.assign(Object.assign({ chartType: 'bar', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
+    const state = Object.assign(Object.assign({ chartType: 'bar', barOrientation: 'vertical', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
     const { xLabels, singleData, multiSeries } = parseSavedDataForCodegen(state);
     const tokenList = state.theme === 'custom' && state.customTokens
         ? String(state.customTokens)
@@ -453,7 +454,11 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         else {
             optionsLines.push(`  data: [\n${dataCode}\n  ],`);
         }
-        optionsLines.push(`  bar: {\n    mode: '${mode}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${(_c = state.gapPx) !== null && _c !== void 0 ? _c : 0},\n    borderRadius: [${state.radius}, ${state.radius}, 0, 0], // ${state.radiusToken}\n    fill: '${cssTokens[0]}', // ${safeTokens[0]}\n  },`);
+        const barOrient = state.barOrientation === 'horizontal' ? 'horizontal' : 'vertical';
+        const barRadiusCode = barOrient === 'horizontal'
+            ? `[0, ${state.radius}, ${state.radius}, 0]`
+            : `[${state.radius}, ${state.radius}, 0, 0]`;
+        optionsLines.push(`  bar: {\n    orientation: '${barOrient}',\n    mode: '${mode}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${(_c = state.gapPx) !== null && _c !== void 0 ? _c : 0},\n    borderRadius: ${barRadiusCode}, // ${state.radiusToken}\n    fill: '${cssTokens[0]}', // ${safeTokens[0]}\n  },`);
         optionsLines.push(legendCode);
         optionsLines.push(`  labels: {\n    visible: ${state.showLabels && barLabelPos !== 'none'},\n    position: '${barLabelPos}',\n    color: '${isInsideBar ? insideLabelToken : strongTextToken}',\n    offset: ${labelOffsetVal},\n  },`);
         optionsLines.push(gridCode);

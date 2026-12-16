@@ -47,7 +47,7 @@
 | 대상 모듈 | 방어 로직 |
 | :--- | :--- |
 | `BarChart` / `LineChart` | `minVal < 0`이면 `yMin = minVal * 1.1`로 하단 여유를 확보하고 `0` 기준선을 포함. `BarChart`의 `percent` 모드에서 음수가 존재하면 Y축 도메인을 `[-100, 100]`으로 자동 확장. |
-| `BarSeries` | 양수는 `baseZero` 위로, 음수는 `baseZero` 아래로 바를 생성하며, 음수 바의 경우 상단 모서리 둥글기(`[tl, tr, 0, 0]`)를 하단(`[0, 0, tr, tl]`)으로 자동 반전하고 `top-outside` 라벨을 바 하단 바깥쪽으로 배치해 X축·0 기준선 겹침을 방지. `stacked`/`percent` 모드에서는 양수 누적(`posAcc`)과 음수 누적(`negAcc`)을 별도 추적. |
+| `BarSeries` | 양수는 `baseZero` 위로, 음수는 `baseZero` 아래로 바를 생성하며, 음수 바의 경우 상단 모서리 둥글기(`[tl, tr, 0, 0]`)를 하단(`[0, 0, tr, tl]`)으로 자동 반전하고 `top-outside` 라벨을 바 하단 바깥쪽으로 배치해 X축·0 기준선 겹침을 방지. 가로형(`orientation: 'horizontal'`)에서는 양수 바 끝단 둥글기를 우측(`[0, tl, tr, 0]`), 음수 바를 좌측(`[tl, 0, 0, tr]`)으로 자동 회전하고 우측/좌측 바깥쪽 라벨을 자동 배치. `stacked`/`percent` 모드에서는 양수 누적(`posAcc`)과 음수 누적(`negAcc`)을 별도 추적. |
 | `drawRoundedRect` (`canvas.ts`) | `height < 0`이면 `actualY = y + height`, `actualHeight = -height`로 보정하고, 각 모서리 반지름을 `Math.min(width / 2, actualHeight / 2)`로 클램핑하여 도형 뒤집힘 방지. |
 | `PieSeries` / `FunnelSeries` | 비율/면적 시각화 특성상 음수는 `Math.max(0, v)`로 `0` 클램핑. |
 

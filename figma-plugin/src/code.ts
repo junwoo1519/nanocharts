@@ -346,15 +346,16 @@ function computePaddingForCodegen(state: any): { top: number; right: number; bot
   const isPieOrFunnel =
     state.chartType === 'donut' || state.chartType === 'pie' || state.chartType === 'funnel';
 
+  const isHorizontalBar = state.chartType === 'bar' && state.barOrientation === 'horizontal';
   let top = Math.max(16, basePad + (hasLegend && legendPos.startsWith('top') ? 22 : 6));
-  let right = Math.max(16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : 0));
+  let right = Math.max(16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : isHorizontalBar ? 20 : 0));
   let bottom = Math.max(
     isPieOrFunnel ? 18 : 34,
     basePad + (hasLegend && legendPos.startsWith('bottom') ? 28 : isPieOrFunnel ? 0 : 12)
   );
   let left = Math.max(
-    isPieOrFunnel ? 16 : isCompact ? 34 : 44,
-    basePad + (hasLegend && legendPos.startsWith('left') ? 88 : isPieOrFunnel ? 0 : 18)
+    isPieOrFunnel ? 16 : isHorizontalBar ? 56 : isCompact ? 34 : 44,
+    basePad + (hasLegend && legendPos.startsWith('left') ? 88 : isPieOrFunnel ? 0 : isHorizontalBar ? 32 : 18)
   );
 
   if (isCompact) {
@@ -376,6 +377,7 @@ function generateDevModeCodeBlocks(
   const liveH = Math.round(chartNode?.height || rawState.exportH || 400);
   const state = {
     chartType: 'bar',
+    barOrientation: 'vertical',
     seriesMode: 'grouped',
     theme: 'weseed-categorical',
     surfaceMode: 'light',
@@ -598,8 +600,13 @@ function generateDevModeCodeBlocks(
       optionsLines.push(`  data: [\n${dataCode}\n  ],`);
     }
 
+    const barOrient = state.barOrientation === 'horizontal' ? 'horizontal' : 'vertical';
+    const barRadiusCode =
+      barOrient === 'horizontal'
+        ? `[0, ${state.radius}, ${state.radius}, 0]`
+        : `[${state.radius}, ${state.radius}, 0, 0]`;
     optionsLines.push(
-      `  bar: {\n    mode: '${mode}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${state.gapPx ?? 0},\n    borderRadius: [${state.radius}, ${state.radius}, 0, 0], // ${state.radiusToken}\n    fill: '${cssTokens[0]}', // ${safeTokens[0]}\n  },`
+      `  bar: {\n    orientation: '${barOrient}',\n    mode: '${mode}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${state.gapPx ?? 0},\n    borderRadius: ${barRadiusCode}, // ${state.radiusToken}\n    fill: '${cssTokens[0]}', // ${safeTokens[0]}\n  },`
     );
     optionsLines.push(legendCode);
     optionsLines.push(

@@ -24,6 +24,22 @@
 
 ---
 
+## [2026-12-16 09:46] 가로형 바 차트(`bar.orientation: 'horizontal'`) 구현 (Canvas · SVG · Figma 플러그인 통합)
+
+- **변경된 파일 목록:**
+  - 수정: `src/types/index.ts`, `src/components/Axis.ts`, `src/components/Grid.ts`, `src/components/Annotations.ts`, `src/utils/svg.ts`, `src/series/BarSeries.ts`, `src/core/Chart.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`: `BarOrientation` (`'vertical' | 'horizontal'`) 타입을 추가하고 `BarStyleOptions.orientation` 옵션을 신설함.
+  - `src/series/BarSeries.ts`: 가로형 바의 단일·다중(`grouped`/`stacked`/`percent`) 기하학 계산, `[tl, tr, 0, 0]` 끝단 모서리 둥글기의 우측/좌측 자동 회전(`resolveEffectiveRadius`), 음수 바 좌측 성장, 가로 방향 데이터 라벨 배치 및 `toSvgElements()` 벡터 직렬화를 구현함.
+  - `src/components/Axis.ts`, `src/components/Grid.ts`, `src/components/Annotations.ts`, `src/utils/svg.ts`: 가로형 전용 좌측 카테고리 축(`Axis.renderCategoryYAxis`)·하단 수치 축(`Axis.renderValueXAxis`), 수직 수치 격자선·수평 카테고리 격자선, 어노테이션 축 방향 자동 전환 및 SVG 그룹(`buildSvgGridGroup`, `buildSvgAnnotationsGroup`, `buildSvgAxesGroups`)의 `horizontal` 모드를 구현함.
+  - `src/core/Chart.ts`: `bar.orientation: 'horizontal'` 시 `BandScale`(세로) ↔ `LinearScale`(가로) 범위 스왑, 좌측 긴 카테고리 라벨·우측 수치 라벨 여백 자동 확보, 세로축 기반 호버 히트 테스팅·툴팁 앵커·상하 팬/줌, `update()` 동적 방향 전환 및 `toSVG()` 연동을 완료함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 섹션 04(`Bar 도형 스타일`)에 `바 진행 방향 (Orientation)` 선택 UI를 추가하고 프리뷰, 여백 계산, 개발자 코드 내보내기, Dev Mode 코드젠, 저장 상태 복원을 모두 동기화함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
 ## [2026-12-15 13:40] 축 범위 고정(`min`/`max`) · 눈금 수(`tickCount`) · 축 단위/타이틀(`title`) 확장 (Canvas · SVG · Figma 플러그인 통합)
 
 - **변경된 파일 목록:**
