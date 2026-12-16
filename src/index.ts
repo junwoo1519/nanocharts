@@ -29,3 +29,4 @@ export * from './utils/canvas';
 export * from './utils/svg';
 export * from './utils/tokens';
 export * from './utils/responsive';
+export * from './utils/selection';

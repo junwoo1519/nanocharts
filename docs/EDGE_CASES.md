@@ -28,6 +28,7 @@
 | `svg.ts` | `fmt(n)`은 `!Number.isFinite(n)`이면 `'0'` 반환. |
 | `Annotations` | 비유한 수치(`NaN`/`Infinity`) 또는 매칭되지 않는 X축 라벨은 안전하게 무시. 줌/팬 또는 `includeInDomain: false`로 플롯 영역을 벗어난 기준선은 렌더링 스킵하고 밴드는 `[plotLeft, plotRight]` / `[plotTop, plotBottom]`으로 클램핑. 상단·우측 경계에 근접한 어노테이션 라벨은 하단·좌측으로 자동 반전. |
 | `Axis` (`min`/`max`/`tickCount`/`title`) | `yAxis.min > yAxis.max` 역전 입력 시 자동 스왑, `min === max` 동일값 입력 시 상한 자동 확장(`+10%` 또는 `+10`), `tickCount`는 `2 ~ 20` 범위로 클램핑. 0을 포함하지 않는 고정 Y축 범위(예: `[50, 200]`)에서는 `BarSeries` 기준선을 도메인 내부로 클램핑해 바가 X축 밖으로 넘치지 않도록 방어. |
+| `Selection` / `highlight` | 범위 밖 인덱스(`index < 0`, `index >= length`, `NaN`, 트랙 조각) 전달 시 안전하게 선택/하이라이트 해제 처리. `dimOpacity`는 `0.05 ~ 1.0`으로 클램핑. `BarChart`/`LineChart`는 4px 초과 드래그 팬 직후 `click` 이벤트 오발행을 억제하며, `highlight()`는 `'hover'` 이벤트를 재발행하지 않아 `syncChartHighlights()` 양방향 동기화 시 무한 루프를 방지. |
 
 ---
 

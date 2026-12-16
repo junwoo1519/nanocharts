@@ -404,6 +404,9 @@ function generateDevModeCodeBlocks(
     tooltipPlacement: 'auto',
     tooltipOffset: 12,
     tooltipArrow: false,
+    selectionEnabled: false,
+    selectedIndex: '',
+    selectionDimOpacity: 0.28,
     funnelDirection: 'vertical',
     funnelShape: 'trapezoid',
     funnelGap: 4,
@@ -577,6 +580,13 @@ function generateDevModeCodeBlocks(
       ? `  tooltip: {\n    theme: '${tooltipThemeVal}',\n    placement: '${tooltipPlacementVal}',\n    offset: ${tooltipOffsetVal},\n    arrow: ${tooltipArrowVal},\n  },`
       : `  tooltip: { enabled: false },`
   );
+  if (state.selectionEnabled) {
+    const rawSel = String(state.selectedIndex ?? '').trim();
+    const selIdx = rawSel !== '' ? parseInt(rawSel, 10) : NaN;
+    const dimVal = state.selectionDimOpacity ?? 0.28;
+    const selIdxLine = Number.isFinite(selIdx) && selIdx >= 0 ? `\n    selectedIndex: ${selIdx},` : '';
+    optionsLines.push(`  selection: {\n    enabled: true,\n    dimOpacity: ${dimVal},${selIdxLine}\n  },`);
+  }
 
   const labelOffsetVal = state.labelOffset ?? 8;
 

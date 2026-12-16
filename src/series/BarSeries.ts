@@ -21,6 +21,7 @@ import { BandScale } from '../scale/BandScale';
 import { LinearScale } from '../scale/LinearScale';
 import { drawRoundedRect, createGradient } from '../utils/canvas';
 import { resolveColor as resolveTokenColor } from '../utils/tokens';
+import type { SeriesSelectionSnapshot } from '../utils/selection';
 import {
   escapeXml,
   fmt,
@@ -520,12 +521,20 @@ export class BarSeries {
    * 
    * @param progress 애니메이션 진행률 (0.0 ~ 1.0, 기본값: 1)
    */
+  private isGeomSelected(geom: BarGeometry, selection?: SeriesSelectionSnapshot | null): boolean {
+    if (!selection) return true;
+    if (geom.index !== selection.index) return false;
+    if (selection.seriesKey && geom.seriesKey !== selection.seriesKey) return false;
+    return true;
+  }
+
   render(
     ctx: CanvasRenderingContext2D,
     data: DataItem[],
     xScale: BandScale,
     yScale: LinearScale,
-    progress: number = 1
+    progress: number = 1,
+    selection?: SeriesSelectionSnapshot | null
   ): void {
     const [start, end] = xScale.getViewport();
     if (data.length === 0 || start > end) return;
@@ -539,12 +548,21 @@ export class BarSeries {
       if (!item) continue;
 
       const geom = this.getBarGeometry(item, i, xScale, yScale, progress);
-      this.drawSingleBar(ctx, geom);
+      const itemAlpha = selection && !this.isGeomSelected(geom, selection) ? selection.dimOpacity : 1;
+
+      if (itemAlpha < 0.999) {
+        ctx.save();
+        ctx.globalAlpha = itemAlpha;
+        this.drawSingleBar(ctx, geom);
+        ctx.restore();
+      } else {
+        this.drawSingleBar(ctx, geom);
+      }
 
       // 데이터 라벨 표시 옵션이 켜져 있는 경우 라벨 렌더링 (애니메이션 후반부에 페이드인)
       if (this.labelOptions?.visible && labelAlpha > 0.01) {
         ctx.save();
-        ctx.globalAlpha = labelAlpha;
+        ctx.globalAlpha = labelAlpha * itemAlpha;
         this.drawDataLabel(ctx, geom);
         ctx.restore();
       }
@@ -561,7 +579,8 @@ export class BarSeries {
     activeSeries: NormalizedBarSeries[],
     xScale: BandScale,
     yScale: LinearScale,
-    progress: number = 1
+    progress: number = 1,
+    selection?: SeriesSelectionSnapshot | null
   ): void {
     const [start, end] = xScale.getViewport();
     if (activeSeries.length === 0 || start > end) return;
@@ -575,20 +594,29 @@ export class BarSeries {
       const geoms = this.getMultiBarGeometriesAtSlot(i, activeSeries, xScale, yScale, progress);
       for (let gIdx = 0; gIdx < geoms.length; gIdx++) {
         const geom = geoms[gIdx];
-        this.drawSingleBar(ctx, geom);
+        const itemAlpha = selection && !this.isGeomSelected(geom, selection) ? selection.dimOpacity : 1;
+
+        if (itemAlpha < 0.999) {
+          ctx.save();
+          ctx.globalAlpha = itemAlpha;
+          this.drawSingleBar(ctx, geom);
+          ctx.restore();
+        } else {
+          this.drawSingleBar(ctx, geom);
+        }
 
         if (this.labelOptions?.visible && labelAlpha > 0.01) {
           // 스택 모드에서 top-outside 라벨이면 최끝단 바에만 그리거나 충분한 크기의 바 내부에 표시
           if (isStacked && (this.labelOptions.position || 'top-outside') === 'top-outside') {
             if (gIdx === geoms.length - 1) {
               ctx.save();
-              ctx.globalAlpha = labelAlpha;
+              ctx.globalAlpha = labelAlpha * itemAlpha;
               this.drawDataLabel(ctx, geom);
               ctx.restore();
             }
           } else if (!isStacked || (horizontal ? geom.width >= 24 : geom.height >= 15)) {
             ctx.save();
-            ctx.globalAlpha = labelAlpha;
+            ctx.globalAlpha = labelAlpha * itemAlpha;
             this.drawDataLabel(ctx, geom);
             ctx.restore();
           }
@@ -885,7 +913,8 @@ export class BarSeries {
     isMulti: boolean,
     xScale: BandScale,
     yScale: LinearScale,
-    defs: string[]
+    defs: string[],
+    selection?: SeriesSelectionSnapshot | null
   ): string {
     const [start, end] = xScale.getViewport();
     if (start > end) return '';
@@ -898,6 +927,7 @@ export class BarSeries {
     const buildSingleGeomSvg = (geom: BarGeometry, gradSuffix: string, drawLabel: boolean) => {
       if (geom.width <= 0 || geom.height <= 0) return;
 
+      const itemAlpha = selection && !this.isGeomSelected(geom, selection) ? selection.dimOpacity : 1;
       const style = this.resolveColorStyle(geom);
       const fillAttrs = resolveSvgPaintAttrs(
         'fill',
@@ -907,15 +937,18 @@ export class BarSeries {
         geom.x,
         geom.y,
         geom.width,
-        geom.height
+        geom.height,
+        itemAlpha
       );
 
       const border = this.resolveBorder(geom);
       let strokeAttrs = '';
       if (border && border.width > 0) {
         const parsedBorder = parseSvgColor(border.color);
+        const borderOp = parsedBorder.opacity * itemAlpha;
+        const borderOpAttr = borderOp < 0.999 ? ` stroke-opacity="${fmt(borderOp)}"` : '';
         const dashAttr = border.dash && border.dash.length > 0 ? ` stroke-dasharray="${border.dash.join(' ')}"` : '';
-        strokeAttrs = `stroke="${escapeXml(parsedBorder.color)}" stroke-width="${fmt(border.width)}"${dashAttr}`;
+        strokeAttrs = `stroke="${escapeXml(parsedBorder.color)}"${borderOpAttr} stroke-width="${fmt(border.width)}"${dashAttr}`;
       }
 
       const radius =

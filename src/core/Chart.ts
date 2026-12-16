@@ -13,7 +13,9 @@
 
 import type {
   BarChartOptions,
+  ChartSelectionState,
   DataItem,
+  HighlightOptions,
   LegendItem,
   Padding,
   SvgExportOptions,
@@ -44,12 +46,25 @@ import {
   resolveContainerDimensions,
 } from '../utils/responsive';
 import { buildCssFontString } from '../utils/tokens';
+import { normalizeSelectionOptions, SeriesSelectionSnapshot } from '../utils/selection';
 
 /**
  * BarChart 이벤트 맵 (IDE 자동완성 및 페이로드 타입 추론용)
  */
 export interface BarChartEventMap {
   hover: {
+    item: DataItem;
+    index: number;
+    seriesKey?: string | null;
+    geometry: BarGeometry;
+  } | null;
+  click: {
+    item: DataItem;
+    index: number;
+    seriesKey?: string | null;
+    geometry: BarGeometry;
+  };
+  select: {
     item: DataItem;
     index: number;
     seriesKey?: string | null;
@@ -104,9 +119,16 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
   private hasRenderedOnce: boolean = false;
   /** 현재 마우스가 올라가 있는 데이터 항목 인덱스 */
   private hoveredIndex: number | null = null;
+  /** 현재 클릭 선택된 데이터 항목 인덱스 */
+  private selectedIndex: number | null = null;
+  /** 다중 시리즈에서 현재 클릭 선택된 시리즈 키 */
+  private selectedSeriesKey: string | null = null;
 
   // 드래그 팬(Pan) 내부 상태 변수
   private isDragging: boolean = false;
+  private dragMoved: boolean = false;
+  private dragStartClientX: number = 0;
+  private dragStartClientY: number = 0;
   private dragStartX: number = 0;
   private dragStartView: [number, number] = [0, 0];
   private boundMouseUp: () => void;
@@ -185,6 +207,10 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       },
       hasMultiSeries
     );
+
+    const initSelection = normalizeSelectionOptions(options.selection);
+    this.selectedIndex = initSelection.selectedIndex;
+    this.selectedSeriesKey = initSelection.selectedSeriesKey;
 
     this.xScale = new BandScale();
     this.yScale = new LinearScale();
@@ -356,6 +382,18 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
 
   private isHorizontal(): boolean {
     return this.barSeries.isHorizontal();
+  }
+
+  private getSelectionSnapshot(): SeriesSelectionSnapshot | null {
+    if (this.selectedIndex === null || this.selectedIndex < 0 || this.selectedIndex >= this.activeData.length) {
+      return null;
+    }
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    return {
+      index: this.selectedIndex,
+      seriesKey: this.selectedSeriesKey,
+      dimOpacity: selOpts.dimOpacity,
+    };
   }
 
   public getEffectivePadding(targetW?: number, targetH?: number): Padding {
@@ -619,6 +657,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
     }
 
     const seriesCtx = this.layerManager.getContext('series');
+    const selectionSnapshot = this.getSelectionSnapshot();
 
     // 2. Series 레이어: 애니메이션 또는 즉시 렌더링
     if (animate && this.options.animation !== false) {
@@ -626,9 +665,23 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       this.animator.start(this.options.animation, (progress) => {
         this.layerManager.clear('series');
         if (isMulti) {
-          this.barSeries.renderMulti(seriesCtx, this.activeSeries, this.xScale, this.yScale, progress);
+          this.barSeries.renderMulti(
+            seriesCtx,
+            this.activeSeries,
+            this.xScale,
+            this.yScale,
+            progress,
+            selectionSnapshot
+          );
         } else {
-          this.barSeries.render(seriesCtx, this.activeData, this.xScale, this.yScale, progress);
+          this.barSeries.render(
+            seriesCtx,
+            this.activeData,
+            this.xScale,
+            this.yScale,
+            progress,
+            selectionSnapshot
+          );
         }
         Annotations.render(
           seriesCtx,
@@ -651,9 +704,23 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       this.animator.cancel();
       this.layerManager.clear('series');
       if (isMulti) {
-        this.barSeries.renderMulti(seriesCtx, this.activeSeries, this.xScale, this.yScale, 1);
+        this.barSeries.renderMulti(
+          seriesCtx,
+          this.activeSeries,
+          this.xScale,
+          this.yScale,
+          1,
+          selectionSnapshot
+        );
       } else {
-        this.barSeries.render(seriesCtx, this.activeData, this.xScale, this.yScale, 1);
+        this.barSeries.render(
+          seriesCtx,
+          this.activeData,
+          this.xScale,
+          this.yScale,
+          1,
+          selectionSnapshot
+        );
       }
       Annotations.render(
         seriesCtx,
@@ -692,11 +759,24 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       const mouseY = e.clientY - rect.top;
 
       if (this.isDragging) {
+        if (Math.hypot(e.clientX - this.dragStartClientX, e.clientY - this.dragStartClientY) > 4) {
+          this.dragMoved = true;
+        }
         this.handlePan(this.isHorizontal() ? mouseY : mouseX);
         return;
       }
 
       this.handleHover(mouseX, mouseY);
+    });
+
+    // 클릭 이벤트 및 클릭 선택(Selection) 처리
+    interactionCanvas.addEventListener('click', (e) => {
+      if (this.dragMoved) {
+        this.dragMoved = false;
+        return;
+      }
+      const rect = interactionCanvas.getBoundingClientRect();
+      this.handleClick(e.clientX - rect.left, e.clientY - rect.top);
     });
 
     // 캔버스 밖으로 마우스가 나갔을 때
@@ -708,6 +788,7 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       this.hoveredIndex = null;
       this.hoveredSeriesKey = null;
       this.legend.setHoveredKey(null);
+      interactionCanvas.style.cursor = '';
       this.layerManager.clear('interaction');
       this.tooltip.hide();
       this.isDragging = false;
@@ -719,6 +800,9 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       interactionCanvas.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return; // 마우스 좌클릭만 처리
         this.isDragging = true;
+        this.dragMoved = false;
+        this.dragStartClientX = e.clientX;
+        this.dragStartClientY = e.clientY;
         const rect = interactionCanvas.getBoundingClientRect();
         this.dragStartX = this.isHorizontal() ? e.clientY - rect.top : e.clientX - rect.left;
         this.dragStartView = this.xScale.getViewport();
@@ -1023,6 +1107,273 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
   }
 
   /**
+   * 클릭 좌표로부터 대상 바를 판별해 `click` 이벤트를 발행하고 `selection` 활성화 시 선택 상태를 토글합니다.
+   */
+  private handleClick(mouseX: number, mouseY: number): void {
+    const effPadding = this.getEffectivePadding();
+    const plotTop = effPadding.top;
+    const plotBottom = this.height - effPadding.bottom;
+    const plotLeft = effPadding.left;
+    const plotRight = this.width - effPadding.right;
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+
+    if (mouseX < plotLeft || mouseX > plotRight || mouseY < plotTop || mouseY > plotBottom) {
+      if (selOpts.enabled && this.selectedIndex !== null) {
+        this.setSelected(null);
+      }
+      return;
+    }
+
+    const horizontal = this.isHorizontal();
+    const index = this.xScale.invert(horizontal ? mouseY : mouseX);
+    const slotItem = this.activeData[index];
+
+    if (!slotItem) {
+      if (selOpts.enabled && this.selectedIndex !== null) {
+        this.setSelected(null);
+      }
+      return;
+    }
+
+    if (this.isMultiSeries()) {
+      const geoms = this.barSeries.getMultiBarGeometriesAtSlot(
+        index,
+        this.activeSeries,
+        this.xScale,
+        this.yScale,
+        1
+      );
+      if (geoms.length === 0) return;
+
+      const minX = Math.min(...geoms.map((g) => g.x));
+      const maxX = Math.max(...geoms.map((g) => g.x + g.width));
+      const minY = Math.min(...geoms.map((g) => g.y));
+      const maxY = Math.max(...geoms.map((g) => g.y + g.height));
+      const outsideSlot = horizontal ? mouseY < minY || mouseY > maxY : mouseX < minX || mouseX > maxX;
+      if (outsideSlot) {
+        if (selOpts.enabled && this.selectedIndex !== null) {
+          this.setSelected(null);
+        }
+        return;
+      }
+
+      const isStacked = this.barSeries.getMode() !== 'grouped';
+      const hitGeom = isStacked
+        ? geoms.find(
+            (g) => mouseX >= g.x && mouseX <= g.x + g.width && mouseY >= g.y && mouseY <= g.y + g.height
+          )
+        : horizontal
+          ? geoms.find((g) => mouseY >= g.y && mouseY <= g.y + g.height)
+          : geoms.find((g) => mouseX >= g.x && mouseX <= g.x + g.width);
+
+      const targetGeom = hitGeom ?? geoms[0];
+      const seriesKey = hitGeom?.seriesKey ?? null;
+      this.emit('click', {
+        item: targetGeom.item,
+        index,
+        seriesKey,
+        geometry: targetGeom,
+      });
+
+      if (selOpts.enabled) {
+        const isSame = this.selectedIndex === index && this.selectedSeriesKey === seriesKey;
+        if (selOpts.toggle && isSame) {
+          this.setSelected(null);
+        } else {
+          this.setSelected(index, seriesKey);
+        }
+      }
+      return;
+    }
+
+    const geom = this.barSeries.getBarGeometry(slotItem, index, this.xScale, this.yScale);
+    const isInsideBar = horizontal
+      ? (() => {
+          const hitPad = geom.height < 12 ? (12 - geom.height) / 2 : 0;
+          return mouseY >= geom.y - hitPad && mouseY <= geom.y + geom.height + hitPad;
+        })()
+      : (() => {
+          const hitPad = geom.width < 12 ? (12 - geom.width) / 2 : 0;
+          return mouseX >= geom.x - hitPad && mouseX <= geom.x + geom.width + hitPad;
+        })();
+
+    if (!isInsideBar) {
+      if (selOpts.enabled && this.selectedIndex !== null) {
+        this.setSelected(null);
+      }
+      return;
+    }
+
+    this.emit('click', { item: slotItem, index, geometry: geom });
+    if (selOpts.enabled) {
+      if (selOpts.toggle && this.selectedIndex === index) {
+        this.setSelected(null);
+      } else {
+        this.setSelected(index);
+      }
+    }
+  }
+
+  /**
+   * 선택 상태(강조 항목 + 비선택 디밍)를 프로그래매틱하게 설정하거나 해제(`null`)합니다.
+   */
+  public setSelected(index: number | null, seriesKey: string | null = null): void {
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+
+    if (index === null || !Number.isFinite(index) || index < 0 || index >= this.activeData.length) {
+      const changed = this.selectedIndex !== null || this.selectedSeriesKey !== null;
+      this.selectedIndex = null;
+      this.selectedSeriesKey = null;
+      if (changed) {
+        this.render(false);
+        this.emit('select', null);
+        selOpts.onChange?.(null);
+      }
+      return;
+    }
+
+    const normalizedIndex = Math.floor(index);
+    const normalizedSeriesKey = this.isMultiSeries() ? seriesKey : null;
+    this.selectedIndex = normalizedIndex;
+    this.selectedSeriesKey = normalizedSeriesKey;
+    this.render(false);
+
+    const slotItem = this.activeData[normalizedIndex];
+    if (!slotItem) return;
+
+    if (this.isMultiSeries()) {
+      const geoms = this.barSeries.getMultiBarGeometriesAtSlot(
+        normalizedIndex,
+        this.activeSeries,
+        this.xScale,
+        this.yScale,
+        1
+      );
+      const targetGeom =
+        (normalizedSeriesKey ? geoms.find((g) => g.seriesKey === normalizedSeriesKey) : undefined) ??
+        geoms[0];
+      if (!targetGeom) return;
+      this.emit('select', {
+        item: targetGeom.item,
+        index: normalizedIndex,
+        seriesKey: normalizedSeriesKey,
+        geometry: targetGeom,
+      });
+      selOpts.onChange?.({
+        index: normalizedIndex,
+        item: targetGeom.item,
+        seriesKey: normalizedSeriesKey,
+      });
+    } else {
+      const geom = this.barSeries.getBarGeometry(slotItem, normalizedIndex, this.xScale, this.yScale);
+      this.emit('select', { item: slotItem, index: normalizedIndex, geometry: geom });
+      selOpts.onChange?.({ index: normalizedIndex, item: slotItem, seriesKey: null });
+    }
+  }
+
+  /**
+   * 현재 클릭 선택된 항목 상태를 반환합니다.
+   */
+  public getSelected(): ChartSelectionState | null {
+    if (this.selectedIndex === null || this.selectedIndex < 0 || this.selectedIndex >= this.activeData.length) {
+      return null;
+    }
+    const slotItem = this.activeData[this.selectedIndex];
+    if (!slotItem) return null;
+    if (this.isMultiSeries() && this.selectedSeriesKey) {
+      const targetSeries = this.activeSeries.find((s) => s.key === this.selectedSeriesKey);
+      const item = targetSeries?.items[this.selectedIndex] ?? slotItem;
+      return { index: this.selectedIndex, item, seriesKey: this.selectedSeriesKey };
+    }
+    return { index: this.selectedIndex, item: slotItem, seriesKey: null };
+  }
+
+  /**
+   * 외부에서 특정 인덱스의 바를 인터랙션 레이어에 프로그래매틱하게 하이라이트합니다.
+   * 다중 차트 호버 동기화 시 무한 루프를 방지하기 위해 `'hover'` 이벤트는 재발행하지 않습니다.
+   */
+  public highlight(index: number | null, options?: HighlightOptions): void {
+    if (index === null || !Number.isFinite(index) || index < 0 || index >= this.activeData.length) {
+      this.hoveredIndex = null;
+      this.hoveredSeriesKey = null;
+      this.legend.setHoveredKey(null);
+      this.layerManager.clear('interaction');
+      this.tooltip.hide();
+      return;
+    }
+
+    const idx = Math.floor(index);
+    const slotItem = this.activeData[idx];
+    if (!slotItem) return;
+
+    this.hoveredIndex = idx;
+    this.hoveredSeriesKey = this.isMultiSeries() ? (options?.seriesKey ?? null) : null;
+
+    if (this.isMultiSeries()) {
+      const geoms = this.barSeries.getMultiBarGeometriesAtSlot(
+        idx,
+        this.activeSeries,
+        this.xScale,
+        this.yScale,
+        1
+      );
+      const targetGeom = this.hoveredSeriesKey
+        ? geoms.find((g) => g.seriesKey === this.hoveredSeriesKey)
+        : undefined;
+      this.legend.setHoveredKey(this.hoveredSeriesKey);
+      this.renderHoverState(targetGeom);
+
+      if (options?.showTooltip && geoms.length > 0) {
+        const horizontal = this.isHorizontal();
+        const minX = Math.min(...geoms.map((g) => g.x));
+        const maxX = Math.max(...geoms.map((g) => g.x + g.width));
+        const minY = Math.min(...geoms.map((g) => g.y));
+        const maxY = Math.max(...geoms.map((g) => g.y + g.height));
+        const entries: TooltipEntry[] = geoms.map((g) => ({
+          seriesKey: g.seriesKey || '',
+          seriesName: g.seriesName || g.item.label,
+          color: g.swatchColor || '#6366F1',
+          value: g.item.value,
+          percentage: g.percentage,
+          item: g.item,
+          highlighted: g.seriesKey === this.hoveredSeriesKey,
+        }));
+        const totalSum = geoms.reduce((acc, g) => acc + g.item.value, 0);
+        const showTotal = this.barSeries.getMode() === 'stacked' && geoms.length > 1;
+        this.tooltip.showMulti(
+          horizontal ? maxX : (minX + maxX) / 2,
+          horizontal ? (minY + maxY) / 2 : minY,
+          slotItem.label,
+          entries,
+          idx,
+          showTotal ? '합계 (Total)' : undefined,
+          showTotal ? totalSum.toLocaleString() : undefined
+        );
+      }
+      return;
+    }
+
+    const geom = this.barSeries.getBarGeometry(slotItem, idx, this.xScale, this.yScale);
+    this.legend.setHoveredKey(this.getItemLegendKey(slotItem, idx));
+    this.renderHoverState(geom);
+    if (options?.showTooltip) {
+      if (this.isHorizontal()) {
+        const anchorX = slotItem.value < 0 ? geom.x : geom.x + geom.width;
+        this.tooltip.show(anchorX, geom.y + geom.height / 2, slotItem, idx);
+      } else {
+        this.tooltip.show(geom.x + geom.width / 2, geom.y, slotItem, idx);
+      }
+    }
+  }
+
+  /**
+   * 프로그래매틱 하이라이트를 해제합니다.
+   */
+  public clearHighlight(): void {
+    this.highlight(null);
+  }
+
+  /**
    * 마우스 드래그 이동 거리에 따라 뷰포트 윈도우를 좌우로 이동(Pan)합니다.
    */
   private handlePan(currentMouseX: number): void {
@@ -1165,6 +1516,21 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       this.options.tooltip = { ...this.options.tooltip, ...options.tooltip };
       this.tooltip.updateOptions(this.options.tooltip);
     }
+    if (options.selection !== undefined) {
+      this.options.selection = options.selection;
+      const nextSel = normalizeSelectionOptions(options.selection);
+      if (typeof options.selection === 'object' && options.selection !== null) {
+        if ('selectedIndex' in options.selection) {
+          this.selectedIndex = nextSel.selectedIndex;
+        }
+        if ('selectedSeriesKey' in options.selection) {
+          this.selectedSeriesKey = nextSel.selectedSeriesKey;
+        }
+      } else if (options.selection === false) {
+        this.selectedIndex = null;
+        this.selectedSeriesKey = null;
+      }
+    }
     if (options.annotations !== undefined) {
       this.options.annotations = options.annotations;
     }
@@ -1278,7 +1644,8 @@ export class BarChart extends EventEmitter<BarChartEventMap> {
       this.isMultiSeries(),
       this.xScale,
       this.yScale,
-      defs
+      defs,
+      this.getSelectionSnapshot()
     );
     if (barsSvg) body.push(barsSvg);
 

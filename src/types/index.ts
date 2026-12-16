@@ -822,6 +822,56 @@ export interface ResponsiveOptions {
 }
 
 /**
+ * 차트 선택 상태(Selected State) 페이로드
+ */
+export interface ChartSelectionState {
+  /** 선택된 데이터 인덱스 (활성 데이터 기준) */
+  index: number;
+  /** 선택된 데이터 아이템 */
+  item: DataItem;
+  /** 다중 시리즈 차트에서 선택된 시리즈 키 (단일 시리즈/파이/도넛/퍼널에서는 `null`) */
+  seriesKey?: string | null;
+}
+
+/**
+ * 클릭 선택(Selection) 및 비선택 항목 디밍(Dimming) 옵션 (5종 차트 공통)
+ *
+ * @example
+ * ```ts
+ * selection: {
+ *   enabled: true,
+ *   dimOpacity: 0.28,
+ *   toggle: true,
+ *   selectedIndex: 2,
+ * }
+ * ```
+ */
+export interface SelectionOptions {
+  /** 클릭 선택 활성화 여부 (기본값: `false`, 객체 전달 시 기본 `true`, `click` 이벤트는 항상 발행) */
+  enabled?: boolean;
+  /** 선택 상태일 때 비선택 항목에 적용할 불투명도 (0.05 ~ 1.0, 기본값: `0.28`) */
+  dimOpacity?: number;
+  /** 이미 선택된 항목을 다시 클릭할 때 선택을 해제할지 여부 (기본값: `true`) */
+  toggle?: boolean;
+  /** 초기 선택 인덱스 (선택, `0` 이상 지정 시 초기 렌더링 및 `toSVG()`에서도 해당 항목 강조) */
+  selectedIndex?: number | null;
+  /** 다중 시리즈 차트(`BarChart`, `LineChart`)에서 특정 시리즈까지 한정 선택할 키 (선택) */
+  selectedSeriesKey?: string | null;
+  /** 선택 항목 변경 시 호출되는 콜백 (`chart.on('select', ...)`와 함께 호출) */
+  onChange?: (selection: ChartSelectionState | null) => void;
+}
+
+/**
+ * 프로그래매틱 하이라이트(`chart.highlight(...)`) 옵션
+ */
+export interface HighlightOptions {
+  /** 다중 시리즈 차트에서 강조할 특정 시리즈 키 (선택) */
+  seriesKey?: string | null;
+  /** 프로그래매틱 하이라이트 시 툴팁도 함께 표시할지 여부 (기본값: `false` — 다중 차트 동기화 시 툴팁 충돌 방지) */
+  showTooltip?: boolean;
+}
+
+/**
  * BarChart 전체 초기화 옵션
  */
 export interface BarChartOptions {
@@ -855,6 +905,8 @@ export interface BarChartOptions {
   legend?: boolean | LegendOptions;
   /** 렌더링 애니메이션 옵션 (`false` 전달 시 즉시 렌더링, 기본값: 활성화) */
   animation?: boolean | AnimationOptions;
+  /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
+  selection?: boolean | SelectionOptions;
   /** 마우스 휠 줌 옵션 */
   zoom?: {
     /** 줌 활성화 여부 (기본값: true) */
@@ -1041,6 +1093,8 @@ export interface PieChartOptions {
   legend?: boolean | LegendOptions;
   /** 렌더링 애니메이션 옵션 (`false` 전달 시 즉시 렌더링, 기본값: 활성화) */
   animation?: boolean | AnimationOptions;
+  /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
+  selection?: boolean | SelectionOptions;
 }
 
 /**
@@ -1089,6 +1143,8 @@ export interface DonutChartOptions {
   legend?: boolean | LegendOptions;
   /** 렌더링 애니메이션 옵션 (`false` 전달 시 즉시 렌더링, 기본값: 활성화) */
   animation?: boolean | AnimationOptions;
+  /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
+  selection?: boolean | SelectionOptions;
 }
 
 // ==========================================
@@ -1294,6 +1350,8 @@ export interface LineChartOptions {
   legend?: boolean | LegendOptions;
   /** 렌더링 애니메이션 옵션 (`false` 전달 시 즉시 렌더링, 기본값: 활성화) */
   animation?: boolean | AnimationOptions;
+  /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
+  selection?: boolean | SelectionOptions;
   /**
    * 대용량 데이터 렌더링 최적화를 위한 LTTB 다운샘플링 임계치
    * - 화면 내 포인트 개수가 `samplingThreshold`를 초과하면 시각적 형태를 보존하면서 샘플링하여 60fps를 보장합니다.
@@ -1455,6 +1513,8 @@ export interface FunnelChartOptions {
   legend?: boolean | LegendOptions;
   /** 렌더링 애니메이션 옵션 */
   animation?: boolean | AnimationOptions;
+  /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
+  selection?: boolean | SelectionOptions;
 }
 
 

@@ -10,9 +10,11 @@
  */
 
 import type {
+  ChartSelectionState,
   DataItem,
   FunnelChartOptions,
   FunnelStageGeometry,
+  HighlightOptions,
   LegendItem,
   Padding,
   SvgExportOptions,
@@ -29,12 +31,15 @@ import {
   resolveContainerDimensions,
 } from '../utils/responsive';
 import { buildCssFontString } from '../utils/tokens';
+import { normalizeSelectionOptions } from '../utils/selection';
 
 /**
  * FunnelChart 이벤트 맵 (IDE 자동완성 및 페이로드 타입 추론용)
  */
 export interface FunnelChartEventMap {
   hover: { item: DataItem; index: number; stage: FunnelStageGeometry } | null;
+  click: { item: DataItem; index: number; stage: FunnelStageGeometry };
+  select: { item: DataItem; index: number; stage: FunnelStageGeometry } | null;
   resize: { width: number; height: number; isCompact: boolean };
   legendToggle: { item: LegendItem; active: boolean };
 }
@@ -56,6 +61,7 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
   private hasRenderedOnce: boolean = false;
   private stages: FunnelStageGeometry[] = [];
   private hoveredIndex: number | null = null;
+  private selectedIndex: number | null = null;
 
   constructor(container: string | HTMLElement, options: FunnelChartOptions) {
     super();
@@ -71,6 +77,7 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
     }
     this.container = el;
     this.options = { ...options };
+    this.selectedIndex = normalizeSelectionOptions(options.selection).selectedIndex;
 
     this.padding = {
       top: 24,
@@ -248,6 +255,11 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
 
     const effPadding = this.getEffectivePadding();
     const seriesCtx = this.layerManager.getContext('series');
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    const activeSelectedIdx =
+      this.selectedIndex !== null && this.selectedIndex >= 0 && this.selectedIndex < activeData.length
+        ? this.selectedIndex
+        : null;
 
     if (animate && this.options.animation !== false) {
       this.animator.start(this.options.animation, (progress) => {
@@ -259,7 +271,14 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
           progress
         );
         this.layerManager.clear('series');
-        this.funnelSeries.render(seriesCtx, this.stages, this.hoveredIndex, progress);
+        this.funnelSeries.render(
+          seriesCtx,
+          this.stages,
+          this.hoveredIndex,
+          progress,
+          activeSelectedIdx,
+          selOpts.dimOpacity
+        );
       });
     } else {
       this.animator.cancel();
@@ -271,7 +290,14 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
         1
       );
       this.layerManager.clear('series');
-      this.funnelSeries.render(seriesCtx, this.stages, this.hoveredIndex, 1);
+      this.funnelSeries.render(
+        seriesCtx,
+        this.stages,
+        this.hoveredIndex,
+        1,
+        activeSelectedIdx,
+        selOpts.dimOpacity
+      );
     }
   }
 
@@ -285,6 +311,11 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
     interactionCanvas.addEventListener('mousemove', (e) => {
       const rect = interactionCanvas.getBoundingClientRect();
       this.handleHover(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
+    interactionCanvas.addEventListener('click', (e) => {
+      const rect = interactionCanvas.getBoundingClientRect();
+      this.handleClick(e.clientX - rect.left, e.clientY - rect.top);
     });
 
     interactionCanvas.addEventListener('mouseleave', (e) => {
@@ -339,6 +370,100 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
     }
   }
 
+  private handleClick(mouseX: number, mouseY: number): void {
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    let foundIndex: number | null = null;
+    for (let i = 0; i < this.stages.length; i++) {
+      if (this.funnelSeries.isPointInStage(mouseX, mouseY, this.stages[i])) {
+        foundIndex = i;
+        break;
+      }
+    }
+
+    if (foundIndex === null) {
+      if (selOpts.enabled && this.selectedIndex !== null) {
+        this.setSelected(null);
+      }
+      return;
+    }
+
+    const target = this.stages[foundIndex];
+    this.emit('click', { item: target.item, index: foundIndex, stage: target });
+    if (selOpts.enabled) {
+      if (selOpts.toggle && this.selectedIndex === foundIndex) {
+        this.setSelected(null);
+      } else {
+        this.setSelected(foundIndex);
+      }
+    }
+  }
+
+  /**
+   * 선택 상태(선택 단계 강조 + 비선택 단계 디밍)를 프로그래매틱하게 설정하거나 해제(`null`)합니다.
+   */
+  public setSelected(index: number | null): void {
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    if (index === null || !Number.isFinite(index) || index < 0 || index >= this.stages.length) {
+      const changed = this.selectedIndex !== null;
+      this.selectedIndex = null;
+      if (changed) {
+        this.render(false);
+        this.emit('select', null);
+        selOpts.onChange?.(null);
+      }
+      return;
+    }
+
+    const idx = Math.floor(index);
+    this.selectedIndex = idx;
+    this.render(false);
+    const target = this.stages[idx];
+    this.emit('select', { item: target.item, index: idx, stage: target });
+    selOpts.onChange?.({ index: idx, item: target.item, seriesKey: null });
+  }
+
+  /**
+   * 현재 선택된 퍼널 단계 상태를 반환합니다.
+   */
+  public getSelected(): ChartSelectionState | null {
+    if (this.selectedIndex === null || this.selectedIndex < 0 || this.selectedIndex >= this.stages.length) {
+      return null;
+    }
+    const target = this.stages[this.selectedIndex];
+    return { index: this.selectedIndex, item: target.item, seriesKey: null };
+  }
+
+  /**
+   * 외부에서 특정 퍼널 단계를 프로그래매틱하게 하이라이트합니다.
+   */
+  public highlight(index: number | null, options?: HighlightOptions): void {
+    if (index === null || !Number.isFinite(index) || index < 0 || index >= this.stages.length) {
+      if (this.hoveredIndex !== null) {
+        this.hoveredIndex = null;
+        this.render(false);
+      }
+      this.legend.setHoveredKey(null);
+      this.tooltip.hide();
+      return;
+    }
+
+    const idx = Math.floor(index);
+    const target = this.stages[idx];
+    this.hoveredIndex = idx;
+    this.legend.setHoveredKey(this.getItemLegendKey(target.item, target.index));
+    this.render(false);
+    if (options?.showTooltip) {
+      this.showStageTooltip(target.cx, target.cy - 10, target, idx);
+    }
+  }
+
+  /**
+   * 프로그래매틱 하이라이트를 해제합니다.
+   */
+  public clearHighlight(): void {
+    this.highlight(null);
+  }
+
   private handleHover(mouseX: number, mouseY: number): void {
     let foundIndex: number | null = null;
     for (let i = 0; i < this.stages.length; i++) {
@@ -385,6 +510,16 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
     if (options.tooltip !== undefined) {
       this.tooltip.updateOptions(this.options.tooltip);
     }
+    if (options.selection !== undefined) {
+      const nextSel = normalizeSelectionOptions(options.selection);
+      if (typeof options.selection === 'object' && options.selection !== null) {
+        if ('selectedIndex' in options.selection) {
+          this.selectedIndex = nextSel.selectedIndex;
+        }
+      } else if (options.selection === false) {
+        this.selectedIndex = null;
+      }
+    }
     if (hasNewData || options.funnel) {
       this.syncLegend();
     }
@@ -422,7 +557,16 @@ export class FunnelChart extends EventEmitter<FunnelChartEventMap> {
     const defs: string[] = [];
     const body: string[] = [];
 
-    const funnelSvg = this.funnelSeries.toSvgElements(exportStages);
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    const activeSelectedIdx =
+      this.selectedIndex !== null && this.selectedIndex >= 0 && this.selectedIndex < exportStages.length
+        ? this.selectedIndex
+        : null;
+    const funnelSvg = this.funnelSeries.toSvgElements(
+      exportStages,
+      activeSelectedIdx,
+      selOpts.dimOpacity
+    );
     if (funnelSvg) body.push(funnelSvg);
 
     if (exportOptions?.includeLegend !== false && this.legend.isVisible()) {

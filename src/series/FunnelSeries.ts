@@ -250,14 +250,25 @@ export class FunnelSeries {
     ctx: CanvasRenderingContext2D,
     stages: FunnelStageGeometry[],
     hoveredIndex: number | null,
-    progress: number = 1
+    progress: number = 1,
+    selectedIndex: number | null = null,
+    dimOpacity: number = 0.28
   ): void {
     if (stages.length === 0) return;
 
     ctx.save();
     for (let i = 0; i < stages.length; i++) {
       const stage = stages[i];
-      this.drawStageShape(ctx, stage, hoveredIndex === i);
+      const isHighlighted = hoveredIndex === i || selectedIndex === i;
+      const alpha = selectedIndex !== null && selectedIndex !== i ? dimOpacity : 1;
+      if (alpha < 0.999) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        this.drawStageShape(ctx, stage, isHighlighted);
+        ctx.restore();
+      } else {
+        this.drawStageShape(ctx, stage, isHighlighted);
+      }
     }
 
     const labelAlpha = progress >= 1 ? 1 : Math.max(0, Math.min(1, (progress - 0.45) / 0.55));
@@ -382,7 +393,11 @@ export class FunnelSeries {
   /**
    * 피그마(`figma.createNodeFromSvg`) 호환 퍼널 단계 및 라벨 SVG 벡터 그룹을 생성합니다.
    */
-  public toSvgElements(stages: FunnelStageGeometry[]): string {
+  public toSvgElements(
+    stages: FunnelStageGeometry[],
+    selectedIndex: number | null = null,
+    dimOpacity: number = 0.28
+  ): string {
     if (stages.length === 0) return '';
 
     const shape = this.styleOptions.shape || 'trapezoid';
@@ -402,10 +417,13 @@ export class FunnelSeries {
     const lOpts = this.labelOptions;
     const font = lOpts.font || '600 11px Pretendard, sans-serif';
 
-    for (const stage of stages) {
+    for (let i = 0; i < stages.length; i++) {
+      const stage = stages[i];
       const parsedFill = parseSvgColor(stage.color);
+      const selAlpha = selectedIndex !== null && i !== selectedIndex ? dimOpacity : 1;
+      const totalOp = parsedFill.opacity * selAlpha;
       const fillAttr = `fill="${escapeXml(parsedFill.color)}"${
-        parsedFill.opacity < 0.999 ? ` fill-opacity="${fmt(parsedFill.opacity)}"` : ''
+        totalOp < 0.999 ? ` fill-opacity="${fmt(totalOp)}"` : ''
       }`;
       const stageId = `Funnel Stage ${stage.index + 1}: ${stage.item.label} (${stage.item.value})`;
 

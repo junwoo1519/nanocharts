@@ -273,7 +273,9 @@ export class PieSeries {
     ctx: CanvasRenderingContext2D,
     slices: PieSliceGeometry[],
     hoverState: number | null | number[],
-    progress: number = 1
+    progress: number = 1,
+    selectedIndex: number | null = null,
+    dimOpacity: number = 0.28
   ): void {
     if (slices.length === 0) return;
 
@@ -291,14 +293,19 @@ export class PieSeries {
       return hoverState === index ? 1 : 0;
     };
 
-    // 1. 일반 조각들을 먼저 그리고, 호버 애니메이션 중인 조각은 가장 위에 그려 그림자/경계선이 가려지지 않게 처리
+    const resolveSliceAlpha = (index: number): number => {
+      if (selectedIndex === null || slices[index]?.isTrack) return 1;
+      return index === selectedIndex ? 1 : dimOpacity;
+    };
+
+    // 1. 일반 조각들을 먼저 그리고, 호버/선택 중인 조각은 가장 위에 그려 그림자/경계선이 가려지지 않게 처리
     const activeIndices: number[] = [];
 
     slices.forEach((slice, i) => {
       if (progress < 1 && slice.startAngle >= maxSweepAngle) return;
 
       const hoverRatio = resolveHoverRatio(i);
-      if (hoverRatio > 0.01) {
+      if (hoverRatio > 0.01 || i === selectedIndex) {
         activeIndices.push(i);
         return;
       }
@@ -324,12 +331,30 @@ export class PieSeries {
               outerRadius: slice.outerRadius * radiusScale,
             };
 
-      this.drawSingleSlice(ctx, animatedSlice, 0);
+      const alpha = resolveSliceAlpha(i);
+      if (alpha < 0.999) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        this.drawSingleSlice(ctx, animatedSlice, 0);
+        ctx.restore();
+      } else {
+        this.drawSingleSlice(ctx, animatedSlice, 0);
+      }
     });
 
-    // 호버 중인 조각들을 최상단에 렌더링
+    // 호버/선택 중인 조각들을 최상단에 렌더링
     for (const idx of activeIndices) {
-      this.drawSingleSlice(ctx, slices[idx], resolveHoverRatio(idx));
+      const alpha = resolveSliceAlpha(idx);
+      const ratio =
+        idx === selectedIndex ? Math.max(resolveHoverRatio(idx), progress >= 1 ? 1 : 0) : resolveHoverRatio(idx);
+      if (alpha < 0.999) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        this.drawSingleSlice(ctx, slices[idx], ratio);
+        ctx.restore();
+      } else {
+        this.drawSingleSlice(ctx, slices[idx], ratio);
+      }
     }
 
     const textAlpha = progress >= 1 ? 1 : Math.max(0, Math.min(1, (progress - 0.55) / 0.45));
@@ -638,7 +663,11 @@ export class PieSeries {
   /**
    * 피그마(`figma.createNodeFromSvg`) 호환 파이/도넛 조각, 중앙 텍스트, 리더라인 라벨 SVG 벡터 그룹을 생성합니다.
    */
-  public toSvgElements(slices: PieSliceGeometry[]): string {
+  public toSvgElements(
+    slices: PieSliceGeometry[],
+    selectedIndex: number | null = null,
+    dimOpacity: number = 0.28
+  ): string {
     if (slices.length === 0) return '';
 
     const sliceEls: string[] = [];
@@ -655,10 +684,15 @@ export class PieSeries {
       customStrokeAttr = ` stroke="${escapeXml(parsedBorder.color)}" stroke-width="${fmt(border.width)}"`;
     }
 
-    slices.forEach((slice) => {
+    slices.forEach((slice, idx) => {
+      const isSelected = selectedIndex !== null && idx === selectedIndex && !slice.isTrack;
+      const explodeDist = isSelected ? (this.styleOptions.hoverExplode ?? 8) : 0;
+      const effCx = slice.cx + Math.cos(slice.midAngle) * explodeDist;
+      const effCy = slice.cy + Math.sin(slice.midAngle) * explodeDist;
+
       const pathD = buildSvgPieSlicePathData(
-        slice.cx,
-        slice.cy,
+        effCx,
+        effCy,
         slice.innerArcRadius ?? slice.innerRadius,
         slice.outerRadius,
         slice.startAngle,
@@ -668,13 +702,15 @@ export class PieSeries {
       );
       if (!pathD) return;
       const parsedFill = parseSvgColor(slice.color);
+      const selAlpha = selectedIndex !== null && !slice.isTrack && idx !== selectedIndex ? dimOpacity : 1;
+      const totalOpacity = parsedFill.opacity * selAlpha;
       const fillOpacityAttr =
-        parsedFill.opacity < 0.999 ? ` fill-opacity="${fmt(parsedFill.opacity)}"` : '';
+        totalOpacity < 0.999 ? ` fill-opacity="${fmt(totalOpacity)}"` : '';
       const pctText = `${(slice.percentage * 100).toFixed(1)}%`;
       // 조각 간격이 0이고 별도 border가 없을 때는 조각 경계 안티앨리어싱 실금을 막기 위해 0.5px 동색 stroke 부여
       const sliceStrokeAttr =
         customStrokeAttr ||
-        (!hasSliceGap && parsedFill.opacity >= 0.999
+        (!hasSliceGap && totalOpacity >= 0.999
           ? ` stroke="${escapeXml(parsedFill.color)}" stroke-width="0.5" stroke-linejoin="round"`
           : '');
       const sliceId = slice.isTrack

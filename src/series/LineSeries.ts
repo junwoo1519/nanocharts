@@ -214,7 +214,8 @@ export class LineSeries {
     height: number,
     progress: number = 1,
     stackedValues?: number[],
-    baseValues?: number[]
+    baseValues?: number[],
+    seriesAlpha: number = 1
   ): void {
     const [start, end] = xScale.getViewport();
     if (data.length === 0 || start > end) return;
@@ -275,6 +276,9 @@ export class LineSeries {
     const revealRight = plotLeft + revealWidth;
 
     ctx.save();
+    if (seriesAlpha < 0.999) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, seriesAlpha));
+    }
 
     // 플롯 영역 클리핑 + 좌에서 우로 펼쳐지는 와이프(Wipe) 애니메이션 마스크
     ctx.beginPath();
@@ -307,6 +311,9 @@ export class LineSeries {
 
     if (showStaticPoints || showLabels) {
       ctx.save();
+      if (seriesAlpha < 0.999) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, seriesAlpha));
+      }
       for (const pt of points) {
         if (pt.index < start || pt.index > end) continue;
         if (progress < 1 && pt.x > revealRight + 2) continue;
@@ -732,6 +739,8 @@ export class LineSeries {
     defs: string[];
     stackedValues?: number[];
     baseValues?: number[];
+    seriesAlpha?: number;
+    selectedIndex?: number | null;
   }): string {
     const {
       seriesName = 'Series',
@@ -745,6 +754,8 @@ export class LineSeries {
       defs,
       stackedValues,
       baseValues,
+      seriesAlpha = 1,
+      selectedIndex = null,
     } = params;
 
     const [start, end] = xScale.getViewport();
@@ -825,7 +836,7 @@ export class LineSeries {
         plotTop,
         plotWidth,
         plotHeight,
-        this.areaOptions.opacity ?? 1
+        (this.areaOptions.opacity ?? 1) * seriesAlpha
       );
 
       els.push(`<path id="Area: ${escapeXml(seriesName)}" d="${areaPathD}" ${areaPaint} />`);
@@ -842,7 +853,8 @@ export class LineSeries {
         plotLeft,
         plotTop,
         plotWidth,
-        plotHeight
+        plotHeight,
+        seriesAlpha
       );
       const dashAttr =
         this.lineOptions.dash && this.lineOptions.dash.length > 0
@@ -931,6 +943,22 @@ export class LineSeries {
 
       if (lblEls.length > 0) {
         els.push(`<g id="Labels: ${escapeXml(seriesName)}">\n      ${lblEls.join('\n      ')}\n    </g>`);
+      }
+    }
+
+    // 선택된 포인트 강조 링 (selectedIndex 지정 시)
+    if (selectedIndex !== null && selectedIndex >= start && selectedIndex <= end) {
+      const selPt = rawPoints.find((p) => p.index === selectedIndex);
+      if (selPt) {
+        const primaryColor = selPt.item.color || this.getPrimaryLineColor();
+        const parsedPrimary = parseSvgColor(primaryColor);
+        const hoverR = this.pointOptions.hoverRadius ?? 6;
+        els.push(
+          `<circle id="Selected Glow: ${escapeXml(selPt.item.label)}" cx="${fmt(selPt.x)}" cy="${fmt(selPt.y)}" r="${fmt(hoverR + 5)}" fill="${escapeXml(parsedPrimary.color)}" fill-opacity="${fmt(0.22 * seriesAlpha)}" />`
+        );
+        els.push(
+          `<circle id="Selected Point: ${escapeXml(selPt.item.label)}" cx="${fmt(selPt.x)}" cy="${fmt(selPt.y)}" r="${fmt(hoverR)}" fill="#FFFFFF" stroke="${escapeXml(parsedPrimary.color)}" stroke-width="2.5" />`
+        );
       }
     }
 

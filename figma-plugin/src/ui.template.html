@@ -1365,6 +1365,25 @@
               <input type="checkbox" id="chk-tooltip-arrow" /> 꼬리표 (Arrow)
             </label>
           </div>
+
+          <div class="sub-group-label">클릭 선택 · 항목 강조 (Selection)</div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-selection-enabled" /> 클릭 선택 · 비선택 디밍 활성화
+          </label>
+          <div id="selection-fields" style="display:none;flex-direction:column;gap:8px;">
+            <div class="row-2">
+              <div class="field">
+                <label>강조 항목 (0부터, 클릭 선택 가능)</label>
+                <input type="number" id="selection-index-input" min="0" step="1" placeholder="없음 (프리뷰 클릭)" />
+              </div>
+              <div class="field">
+                <label>비선택 투명도 <span class="val-badge" id="selection-dim-txt">28%</span></label>
+                <div class="slider-box">
+                  <input type="range" id="selection-dim-slider" min="10" max="80" value="28" step="2" />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1748,6 +1767,9 @@
       tooltipPlacement: 'auto',
       tooltipOffset: 12,
       tooltipArrow: false,
+      selectionEnabled: false,
+      selectedIndex: '',
+      selectionDimOpacity: 0.28,
       funnelDirection: 'vertical',
       funnelShape: 'trapezoid',
       funnelGap: 4,
@@ -2222,9 +2244,11 @@
       document.getElementById('grid-controls').style.display = isBar || isLine ? '' : 'none';
       const refLineFieldsEl = document.getElementById('ref-line-fields');
       const refBandFieldsEl = document.getElementById('ref-band-fields');
+      const selectionFieldsEl = document.getElementById('selection-fields');
       const refLineValLbl = document.getElementById('ref-line-value-label');
       if (refLineFieldsEl) refLineFieldsEl.style.display = state.refLineEnabled ? 'flex' : 'none';
       if (refBandFieldsEl) refBandFieldsEl.style.display = state.refBandEnabled ? 'flex' : 'none';
+      if (selectionFieldsEl) selectionFieldsEl.style.display = state.selectionEnabled ? 'flex' : 'none';
       if (refLineValLbl) {
         refLineValLbl.innerText = state.refLineAxis === 'x' ? '기준 라벨/인덱스 (X)' : '기준 수치 (Y)';
       }
@@ -2498,6 +2522,15 @@
         offset: state.tooltipOffset ?? 12,
         arrow: Boolean(state.tooltipArrow),
       };
+      const rawSelIdx = String(state.selectedIndex ?? '').trim();
+      const parsedSelIdx = rawSelIdx !== '' ? parseInt(rawSelIdx, 10) : NaN;
+      const selectionOpt = state.selectionEnabled
+        ? {
+            enabled: true,
+            dimOpacity: state.selectionDimOpacity ?? 0.28,
+            selectedIndex: Number.isFinite(parsedSelIdx) && parsedSelIdx >= 0 ? parsedSelIdx : null,
+          }
+        : undefined;
 
       if (state.chartType === 'bar') {
         const mode =
@@ -2516,6 +2549,7 @@
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
+          selection: selectionOpt,
           animation: animOpt,
           responsive: { enabled: true },
           bar: {
@@ -2550,6 +2584,7 @@
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
+          selection: selectionOpt,
           animation: animOpt,
           responsive: { enabled: true },
           line: {
@@ -2586,6 +2621,7 @@
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
+          selection: selectionOpt,
           animation: animOpt,
           responsive: { enabled: true },
           funnel: {
@@ -2624,6 +2660,7 @@
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
+          selection: selectionOpt,
           animation: animOpt,
           responsive: { enabled: true },
           donut: {
@@ -2673,6 +2710,7 @@
           padding: padOpt,
           font: fontOpt,
           tooltip: tooltipOpt,
+          selection: selectionOpt,
           animation: animOpt,
           responsive: { enabled: true },
           pie: {
@@ -2690,6 +2728,14 @@
             color: labelPos === 'inside' ? insideLabelHex : strongTextHex,
           },
           legend: legendOpt,
+        });
+      }
+
+      if (activeChart && typeof activeChart.on === 'function' && state.selectionEnabled) {
+        activeChart.on('select', (sel) => {
+          state.selectedIndex = sel ? String(sel.index) : '';
+          const inp = document.getElementById('selection-index-input');
+          if (inp) inp.value = state.selectedIndex;
         });
       }
     }
@@ -3067,6 +3113,23 @@
 
     document.getElementById('chk-tooltip-arrow').addEventListener('change', (e) => {
       state.tooltipArrow = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('chk-selection-enabled').addEventListener('change', (e) => {
+      state.selectionEnabled = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('selection-index-input').addEventListener('input', (e) => {
+      state.selectedIndex = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('selection-dim-slider').addEventListener('input', (e) => {
+      const pct = Math.max(10, Math.min(80, parseInt(e.target.value, 10) || 28));
+      state.selectionDimOpacity = Number((pct / 100).toFixed(2));
+      document.getElementById('selection-dim-txt').innerText = `${pct}%`;
       renderPreview();
     });
 
@@ -3452,6 +3515,13 @@
           ? `  tooltip: {\n    theme: '${tooltipThemeVal}',\n    placement: '${tooltipPlacementVal}',\n    offset: ${tooltipOffsetVal},\n    arrow: ${tooltipArrowVal},\n  },`
           : `  tooltip: { enabled: false },`
       );
+      if (state.selectionEnabled) {
+        const rawSel = String(state.selectedIndex ?? '').trim();
+        const selIdx = rawSel !== '' ? parseInt(rawSel, 10) : NaN;
+        const dimVal = state.selectionDimOpacity ?? 0.28;
+        const selIdxLine = Number.isFinite(selIdx) && selIdx >= 0 ? `\n    selectedIndex: ${selIdx},` : '';
+        optionsLines.push(`  selection: {\n    enabled: true,\n    dimOpacity: ${dimVal},${selIdxLine}\n  },`);
+      }
 
       const labelOffsetVal = state.labelOffset ?? 8;
 
@@ -3895,6 +3965,15 @@
           document.getElementById('tooltip-offset-slider').value = state.tooltipOffset;
           document.getElementById('tooltip-offset-txt').innerText = `${state.tooltipOffset}px`;
           document.getElementById('chk-tooltip-arrow').checked = state.tooltipArrow;
+          state.selectionEnabled = Boolean(state.selectionEnabled);
+          state.selectedIndex =
+            state.selectedIndex !== undefined && state.selectedIndex !== null ? String(state.selectedIndex) : '';
+          state.selectionDimOpacity = state.selectionDimOpacity ?? 0.28;
+          document.getElementById('chk-selection-enabled').checked = state.selectionEnabled;
+          document.getElementById('selection-index-input').value = state.selectedIndex;
+          const dimPct = Math.round(state.selectionDimOpacity * 100);
+          document.getElementById('selection-dim-slider').value = dimPct;
+          document.getElementById('selection-dim-txt').innerText = `${dimPct}%`;
           document.getElementById('funnel-dir-select').value = state.funnelDirection || 'vertical';
           document.getElementById('funnel-shape-select').value = state.funnelShape || 'trapezoid';
           const fGapIdx = Math.max(

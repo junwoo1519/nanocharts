@@ -11,7 +11,9 @@
  */
 
 import type {
+  ChartSelectionState,
   DataItem,
+  HighlightOptions,
   LegendItem,
   PieChartOptions,
   Padding,
@@ -30,12 +32,15 @@ import {
   resolveContainerDimensions,
 } from '../utils/responsive';
 import { buildCssFontString } from '../utils/tokens';
+import { normalizeSelectionOptions } from '../utils/selection';
 
 /**
  * PieChart 이벤트 맵 (IDE 자동완성 및 페이로드 타입 추론용)
  */
 export interface PieChartEventMap {
   hover: { item: DataItem; index: number; slice: PieSliceGeometry } | null;
+  click: { item: DataItem; index: number; slice: PieSliceGeometry };
+  select: { item: DataItem; index: number; slice: PieSliceGeometry } | null;
   resize: { width: number; height: number; isCompact: boolean };
   legendToggle: { item: LegendItem; active: boolean };
 }
@@ -57,6 +62,7 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
   private hasRenderedOnce: boolean = false;
   private slices: PieSliceGeometry[] = [];
   private hoveredIndex: number | null = null;
+  private selectedIndex: number | null = null;
   /** 각 조각별 현재 호버 팝아웃 진행률 (0.0 ~ 1.0) */
   private hoverRatios: number[] = [];
   /** 호버 트랜지션 rAF 핸들 */
@@ -75,6 +81,7 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
     }
     this.container = el;
     this.options = { ...options };
+    this.selectedIndex = normalizeSelectionOptions(options.selection).selectedIndex;
 
     this.padding = {
       top: 20,
@@ -272,6 +279,14 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
     }
 
     const seriesCtx = this.layerManager.getContext('series');
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    const activeSelectedIdx =
+      this.selectedIndex !== null &&
+      this.selectedIndex >= 0 &&
+      this.selectedIndex < this.slices.length &&
+      !this.slices[this.selectedIndex]?.isTrack
+        ? this.selectedIndex
+        : null;
 
     if (animate && this.options.animation !== false) {
       this.stopHoverTransition();
@@ -279,15 +294,29 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
       this.layerManager.clear('interaction');
       this.animator.start(this.options.animation, (progress) => {
         this.layerManager.clear('series');
-        this.pieSeries.render(seriesCtx, this.slices, this.hoverRatios, progress);
-        if (progress >= 1 && this.hoveredIndex !== null) {
+        this.pieSeries.render(
+          seriesCtx,
+          this.slices,
+          this.hoverRatios,
+          progress,
+          activeSelectedIdx,
+          selOpts.dimOpacity
+        );
+        if (progress >= 1 && (this.hoveredIndex !== null || activeSelectedIdx !== null)) {
           this.startHoverTransition();
         }
       });
     } else {
       this.animator.cancel();
       this.layerManager.clear('series');
-      this.pieSeries.render(seriesCtx, this.slices, this.hoverRatios, 1);
+      this.pieSeries.render(
+        seriesCtx,
+        this.slices,
+        this.hoverRatios,
+        1,
+        activeSelectedIdx,
+        selOpts.dimOpacity
+      );
     }
   }
 
@@ -307,6 +336,11 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
       const mouseY = e.clientY - rect.top;
 
       this.handleHover(mouseX, mouseY);
+    });
+
+    interactionCanvas.addEventListener('click', (e) => {
+      const rect = interactionCanvas.getBoundingClientRect();
+      this.handleClick(e.clientX - rect.left, e.clientY - rect.top);
     });
 
     interactionCanvas.addEventListener('mouseleave', (e) => {
@@ -354,6 +388,148 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
   }
 
   /**
+   * 좌표 (mouseX, mouseY)에 해당하는 파이/도넛 조각 인덱스를 극좌표로 검출합니다.
+   */
+  private hitTestSlice(mouseX: number, mouseY: number): number | null {
+    if (this.slices.length === 0) return null;
+    const { cx, cy } = this.slices[0];
+    const dx = mouseX - cx;
+    const dy = mouseY - cy;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    let angle = Math.atan2(dy, dx);
+    if (angle < -Math.PI / 2) angle += 2 * Math.PI;
+
+    for (let i = 0; i < this.slices.length; i++) {
+      const slice = this.slices[i];
+      if (slice.isTrack) continue;
+      const currentRatio = this.hoverRatios[i] ?? 0;
+      const extraRadius = (this.options.pie?.hoverExplode ?? 10) * currentRatio + 10;
+      if (distance >= slice.innerRadius && distance <= slice.outerRadius + extraRadius) {
+        let sAngle = slice.startAngle;
+        let eAngle = slice.endAngle;
+        if (sAngle < -Math.PI / 2) sAngle += 2 * Math.PI;
+        if (eAngle < -Math.PI / 2) eAngle += 2 * Math.PI;
+        if (angle >= sAngle && angle <= eAngle) {
+          return i;
+        }
+      }
+    }
+    return null;
+  }
+
+  private handleClick(mouseX: number, mouseY: number): void {
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    const foundIndex = this.hitTestSlice(mouseX, mouseY);
+    if (foundIndex === null) {
+      if (selOpts.enabled && this.selectedIndex !== null) {
+        this.setSelected(null);
+      }
+      return;
+    }
+
+    const targetSlice = this.slices[foundIndex];
+    this.emit('click', { item: targetSlice.item, index: foundIndex, slice: targetSlice });
+    if (selOpts.enabled) {
+      if (selOpts.toggle && this.selectedIndex === foundIndex) {
+        this.setSelected(null);
+      } else {
+        this.setSelected(foundIndex);
+      }
+    }
+  }
+
+  /**
+   * 선택 상태(조각 팝아웃 + 비선택 조각 디밍)를 프로그래매틱하게 설정하거나 해제(`null`)합니다.
+   */
+  public setSelected(index: number | null): void {
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    if (
+      index === null ||
+      !Number.isFinite(index) ||
+      index < 0 ||
+      index >= this.slices.length ||
+      this.slices[Math.floor(index)]?.isTrack
+    ) {
+      const changed = this.selectedIndex !== null;
+      this.selectedIndex = null;
+      if (changed) {
+        this.startHoverTransition();
+        this.render(false);
+        this.emit('select', null);
+        selOpts.onChange?.(null);
+      }
+      return;
+    }
+
+    const idx = Math.floor(index);
+    this.selectedIndex = idx;
+    this.startHoverTransition();
+    this.render(false);
+    const targetSlice = this.slices[idx];
+    this.emit('select', { item: targetSlice.item, index: idx, slice: targetSlice });
+    selOpts.onChange?.({ index: idx, item: targetSlice.item, seriesKey: null });
+  }
+
+  /**
+   * 현재 선택된 조각 상태를 반환합니다.
+   */
+  public getSelected(): ChartSelectionState | null {
+    if (
+      this.selectedIndex === null ||
+      this.selectedIndex < 0 ||
+      this.selectedIndex >= this.slices.length ||
+      this.slices[this.selectedIndex]?.isTrack
+    ) {
+      return null;
+    }
+    const targetSlice = this.slices[this.selectedIndex];
+    return { index: this.selectedIndex, item: targetSlice.item, seriesKey: null };
+  }
+
+  /**
+   * 외부에서 특정 조각 인덱스를 프로그래매틱하게 하이라이트(팝아웃)합니다.
+   */
+  public highlight(index: number | null, options?: HighlightOptions): void {
+    if (
+      index === null ||
+      !Number.isFinite(index) ||
+      index < 0 ||
+      index >= this.slices.length ||
+      this.slices[Math.floor(index)]?.isTrack
+    ) {
+      if (this.hoveredIndex !== null) {
+        this.hoveredIndex = null;
+        this.startHoverTransition();
+      }
+      this.legend.setHoveredKey(null);
+      this.tooltip.hide();
+      return;
+    }
+
+    const idx = Math.floor(index);
+    const targetSlice = this.slices[idx];
+    this.hoveredIndex = idx;
+    this.startHoverTransition();
+    this.legend.setHoveredKey(this.getItemLegendKey(targetSlice.item, targetSlice.index));
+
+    if (options?.showTooltip) {
+      const { cx, cy } = this.slices[0];
+      const explodeOffset = this.options.pie?.hoverExplode ?? 10;
+      const tooltipRadius = targetSlice.outerRadius * 0.82 + explodeOffset;
+      const tx = cx + Math.cos(targetSlice.midAngle) * tooltipRadius;
+      const ty = cy + Math.sin(targetSlice.midAngle) * tooltipRadius;
+      this.showSliceTooltip(tx, ty, targetSlice, idx);
+    }
+  }
+
+  /**
+   * 프로그래매틱 하이라이트를 해제합니다.
+   */
+  public clearHighlight(): void {
+    this.highlight(null);
+  }
+
+  /**
    * 마우스 좌표 (mouseX, mouseY)로부터 극좌표(거리 r, 각도 theta)를 계산하여
    * 어떤 파이 조각에 커서가 위치하는지 검출합니다.
    */
@@ -362,40 +538,7 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
 
     const first = this.slices[0];
     const { cx, cy } = first;
-
-    const dx = mouseX - cx;
-    const dy = mouseY - cy;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    // 마우스의 각도 계산 (-PI ~ +PI)
-    let angle = Math.atan2(dy, dx);
-
-    // 각도를 12시 방향(-PI/2) 기준으로 0 ~ 2*PI 범위로 정규화
-    if (angle < -Math.PI / 2) {
-      angle += 2 * Math.PI;
-    }
-
-    let foundIndex: number | null = null;
-
-    for (let i = 0; i < this.slices.length; i++) {
-      const slice = this.slices[i];
-      if (slice.isTrack) continue;
-      // 반지름 범위 검사 (도넛 구멍 안쪽이나 외곽 밖 제외, 팝아웃 여유 거리 포함)
-      const currentRatio = this.hoverRatios[i] ?? 0;
-      const extraRadius = (this.options.pie?.hoverExplode ?? 10) * currentRatio + 10;
-      if (distance >= slice.innerRadius && distance <= slice.outerRadius + extraRadius) {
-        let sAngle = slice.startAngle;
-        let eAngle = slice.endAngle;
-
-        if (sAngle < -Math.PI / 2) sAngle += 2 * Math.PI;
-        if (eAngle < -Math.PI / 2) eAngle += 2 * Math.PI;
-
-        if (angle >= sAngle && angle <= eAngle) {
-          foundIndex = i;
-          break;
-        }
-      }
-    }
+    const foundIndex = this.hitTestSlice(mouseX, mouseY);
 
     if (foundIndex !== null) {
       const targetSlice = this.slices[foundIndex];
@@ -438,7 +581,7 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
       const smoothing = 0.22; // 60fps 기준 약 180~220ms 동안 부드럽게 감속 수렴
 
       for (let i = 0; i < this.slices.length; i++) {
-        const target = this.hoveredIndex === i ? 1 : 0;
+        const target = this.hoveredIndex === i || this.selectedIndex === i ? 1 : 0;
         const current = this.hoverRatios[i] ?? 0;
         const diff = target - current;
 
@@ -451,8 +594,23 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
       }
 
       const seriesCtx = this.layerManager.getContext('series');
+      const selOpts = normalizeSelectionOptions(this.options.selection);
+      const activeSelectedIdx =
+        this.selectedIndex !== null &&
+        this.selectedIndex >= 0 &&
+        this.selectedIndex < this.slices.length &&
+        !this.slices[this.selectedIndex]?.isTrack
+          ? this.selectedIndex
+          : null;
       this.layerManager.clear('series');
-      this.pieSeries.render(seriesCtx, this.slices, this.hoverRatios, 1);
+      this.pieSeries.render(
+        seriesCtx,
+        this.slices,
+        this.hoverRatios,
+        1,
+        activeSelectedIdx,
+        selOpts.dimOpacity
+      );
 
       if (needsMoreFrames) {
         this.hoverRafId = requestAnimationFrame(step);
@@ -506,6 +664,17 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
       this.options.tooltip = { ...this.options.tooltip, ...options.tooltip };
       this.tooltip.updateOptions(this.options.tooltip);
     }
+    if (options.selection !== undefined) {
+      this.options.selection = options.selection;
+      const nextSel = normalizeSelectionOptions(options.selection);
+      if (typeof options.selection === 'object' && options.selection !== null) {
+        if ('selectedIndex' in options.selection) {
+          this.selectedIndex = nextSel.selectedIndex;
+        }
+      } else if (options.selection === false) {
+        this.selectedIndex = null;
+      }
+    }
     if (hasNewData || options.pie || options.legend !== undefined) {
       this.syncLegend();
     }
@@ -540,7 +709,15 @@ export class PieChart extends EventEmitter<PieChartEventMap> {
     const slices = this.pieSeries.calculateSlices(activeData, svgW, svgH, effectivePadding);
     const body: string[] = [];
 
-    const pieSvg = this.pieSeries.toSvgElements(slices);
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    const activeSelectedIdx =
+      this.selectedIndex !== null &&
+      this.selectedIndex >= 0 &&
+      this.selectedIndex < slices.length &&
+      !slices[this.selectedIndex]?.isTrack
+        ? this.selectedIndex
+        : null;
+    const pieSvg = this.pieSeries.toSvgElements(slices, activeSelectedIdx, selOpts.dimOpacity);
     if (pieSvg) body.push(pieSvg);
 
     if (exportOptions?.includeLegend !== false && this.legend.isVisible()) {

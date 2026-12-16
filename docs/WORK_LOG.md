@@ -24,6 +24,22 @@
 
 ---
 
+## [2026-12-16 13:15] 클릭 선택(`click`/`select`) · 비선택 디밍 및 프로그래매틱 하이라이트 API 구현 (전체 5종 차트 · SVG · Figma 플러그인 통합)
+
+- **변경된 파일 목록:**
+  - 생성: `src/utils/selection.ts`
+  - 수정: `src/types/index.ts`, `src/index.ts`, `src/series/BarSeries.ts`, `src/series/LineSeries.ts`, `src/series/PieSeries.ts`, `src/series/FunnelSeries.ts`, `src/core/Chart.ts`, `src/core/LineChart.ts`, `src/core/PieChart.ts`, `src/core/FunnelChart.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`, `src/utils/selection.ts`: 5종 차트 공통 `SelectionOptions` (`enabled`, `dimOpacity`, `toggle`, `selectedIndex`, `selectedSeriesKey`, `onChange`), `ChartSelectionState`, `HighlightOptions`, `normalizeSelectionOptions()`, 다중 차트 호버 동기화 헬퍼 `syncChartHighlights()`를 추가함.
+  - `src/series/BarSeries.ts`, `src/series/LineSeries.ts`, `src/series/PieSeries.ts`, `src/series/FunnelSeries.ts`: 선택된 항목 강조(파이/도넛 팝아웃, 라인 선택 포인트 링, 퍼널 하이라이트) 및 비선택 항목 디밍(`dimOpacity`)을 Canvas 2D와 `toSvgElements()` 양쪽에 반영함.
+  - `src/core/Chart.ts`, `src/core/LineChart.ts`, `src/core/PieChart.ts` (`DonutChart` 상속), `src/core/FunnelChart.ts`: `click`·`select` 이벤트, `setSelected()`/`getSelected()`, `highlight()`/`clearHighlight()` 공개 메서드를 전 차트에 일관되게 추가하고 `BarChart`/`LineChart`에서 4px 초과 드래그 팬 직후 오클릭을 차단함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 섹션 05에 `클릭 선택 · 항목 강조 (Selection)` UI(활성화 토글, 강조 인덱스, 비선택 투명도) 및 프리뷰 클릭→인덱스 양방향 연동을 추가하고 코드 내보내기, Dev Mode 코드젠, 저장 상태 복원을 동기화함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
 ## [2026-12-16 09:46] 가로형 바 차트(`bar.orientation: 'horizontal'`) 구현 (Canvas · SVG · Figma 플러그인 통합)
 
 - **변경된 파일 목록:**

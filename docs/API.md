@@ -55,6 +55,7 @@
 | `tooltip` | `TooltipOptions` | `{ enabled: true, shared: true, theme: 'dark', placement: 'auto', offset: 12 }` | 부동형 DOM 툴팁 (`enabled`, `shared`, `theme`: `'dark' \| 'light'`, `unstyled`, `style`: `TooltipStyleOptions`(디자인 토큰 `var(--token)` 지원), `className`, `offset`, `placement`: `'auto' \| 'top' \| 'bottom' \| 'left' \| 'right'`, `arrow`, `interactive`, `titleFormatter`, `valueFormatter`, `formatter`, `multiFormatter`, 헤드리스 `render` / `onHide`) |
 | `legend` | `boolean \| LegendOptions` | 차트별 상이 | 12방향 배치(`position`), `align`, `markerShape`, `interactive`, `fontSize`, `fontFamily`, `fontWeight`, `textColor`, `inactiveColor`, `maxItems`(`12`), `items`, `formatter`, `onClick`, `onHover` |
 | `animation` | `boolean \| AnimationOptions` | `{ enabled: true, duration: 650, easing: 'easeOutQuart' }` | 이징 프리셋(`linear`, `easeOutCubic`, `easeOutQuart`, `easeOutExpo`, `easeOutBack`) 또는 커스텀 함수 `(t: number) => number`, `onComplete` |
+| `selection` | `boolean \| SelectionOptions` | `false` | 클릭 선택 및 비선택 항목 디밍 (`enabled`, `dimOpacity`: 기본 `0.28`, `toggle`: 기본 `true`, `selectedIndex`, `selectedSeriesKey`, `onChange`). 선택 상태는 `toSVG()`에도 동일 반영 |
 
 ### 축 및 그리드 공통 옵션 (`BarChart`, `LineChart`)
 
@@ -173,6 +174,8 @@
 | `getEffectivePadding(w?, h?)` | 전체 5종 | 반응형 및 범례 예약 여백이 합산된 최종 `Padding` 반환 |
 | `toSVG(exportOptions?: SvgExportOptions)` | 전체 5종 | Figma 호환 순수 벡터 SVG XML 문자열 반환 (`width`, `height`, `backgroundColor`, `backgroundRadius`, `includeLegend`, `includeGrid`, `includeAnnotations`) |
 | `on(event, handler)` / `off(event, handler)` | 전체 5종 | 이벤트 구독 (`on`은 구독 해제 함수 반환) 및 해제 |
+| `setSelected(index, seriesKey?)` / `getSelected()` | 전체 5종 | 선택 항목(강조 + 비선택 디밍)을 프로그래매틱하게 설정/해제(`null`) 및 조회 |
+| `highlight(index, options?)` / `clearHighlight()` | 전체 5종 | 특정 인덱스를 `interaction` 레이어(파이/도넛은 팝아웃, 퍼널은 글로우)에 프로그래매틱 하이라이트 (`showTooltip` 기본 `false`, `'hover'` 재발행 안 함 → 다중 차트 동기화 유틸 `syncChartHighlights()` 지원) |
 | `destroy()` | 전체 5종 | `ResizeObserver`, `window` 리스너, rAF, DOM 요소, 이벤트 완전 해제 |
 
 ### 5.2 이벤트 맵
@@ -180,5 +183,7 @@
 | 이벤트명 | `BarChart` | `LineChart` | `PieChart` / `DonutChart` | `FunnelChart` |
 | :--- | :--- | :--- | :--- | :--- |
 | `'hover'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` |
+| `'click'` | `{ item, index, seriesKey?, geometry }` | `{ item, index, seriesKey?, point }` | `{ item, index, slice }` | `{ item, index, stage }` |
+| `'select'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` |
 | `'resize'` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` |
 | `'legendToggle'` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` |

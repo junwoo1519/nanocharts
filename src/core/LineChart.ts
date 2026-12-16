@@ -12,7 +12,9 @@
 
 import type {
   AreaStyleOptions,
+  ChartSelectionState,
   DataItem,
+  HighlightOptions,
   LegendItem,
   LineChartOptions,
   LinePointGeometry,
@@ -47,12 +49,25 @@ import {
   resolveContainerDimensions,
 } from '../utils/responsive';
 import { buildCssFontString } from '../utils/tokens';
+import { normalizeSelectionOptions } from '../utils/selection';
 
 /**
  * LineChart 이벤트 맵 (IDE 자동완성 및 페이로드 타입 추론용)
  */
 export interface LineChartEventMap {
   hover: {
+    item: DataItem;
+    index: number;
+    seriesKey?: string | null;
+    point: LinePointGeometry;
+  } | null;
+  click: {
+    item: DataItem;
+    index: number;
+    seriesKey?: string | null;
+    point: LinePointGeometry;
+  };
+  select: {
     item: DataItem;
     index: number;
     seriesKey?: string | null;
@@ -107,9 +122,16 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
   private hasRenderedOnce: boolean = false;
   /** 현재 마우스가 올라가 있는 데이터 항목 인덱스 */
   private hoveredIndex: number | null = null;
+  /** 현재 클릭 선택된 데이터 항목 인덱스 */
+  private selectedIndex: number | null = null;
+  /** 다중 시리즈에서 현재 클릭 선택된 시리즈 키 */
+  private selectedSeriesKey: string | null = null;
 
   // 드래그 팬(Pan) 내부 상태 변수
   private isDragging: boolean = false;
+  private dragMoved: boolean = false;
+  private dragStartClientX: number = 0;
+  private dragStartClientY: number = 0;
   private dragStartX: number = 0;
   private dragStartView: [number, number] = [0, 0];
   private boundMouseUp: () => void;
@@ -192,6 +214,10 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
       },
       hasMultiSeries
     );
+
+    const initSelection = normalizeSelectionOptions(options.selection);
+    this.selectedIndex = initSelection.selectedIndex;
+    this.selectedSeriesKey = initSelection.selectedSeriesKey;
 
     this.xScale = new BandScale();
     this.yScale = new LinearScale();
@@ -595,10 +621,19 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
     Axis.renderXAxis(bgCtx, xAxisOpt, this.xScale, this.activeData, this.height, effPadding);
 
     const seriesCtx = this.layerManager.getContext('series');
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    const hasValidSelection =
+      this.selectedIndex !== null &&
+      this.selectedIndex >= 0 &&
+      this.selectedIndex < this.activeData.length;
 
     const drawAllSeries = (progress: number) => {
       if (isMulti) {
         for (const s of this.activeSeries) {
+          const seriesAlpha =
+            hasValidSelection && this.selectedSeriesKey && s.key !== this.selectedSeriesKey
+              ? selOpts.dimOpacity
+              : 1;
           s.renderer.render(
             seriesCtx,
             s.items,
@@ -609,8 +644,23 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
             this.height,
             progress,
             s.stackedValues,
-            s.baseValues
+            s.baseValues,
+            seriesAlpha
           );
+          if (progress >= 1 && hasValidSelection && (!this.selectedSeriesKey || s.key === this.selectedSeriesKey)) {
+            const selItem = s.items[this.selectedIndex!];
+            if (selItem) {
+              const overrideVal = s.stackedValues ? s.stackedValues[this.selectedIndex!] : undefined;
+              const pt = s.renderer.getPointGeometry(
+                selItem,
+                this.selectedIndex!,
+                this.xScale,
+                this.yScale,
+                overrideVal
+              );
+              s.renderer.renderMarkerHighlight(seriesCtx, pt);
+            }
+          }
         }
       } else {
         this.lineSeries.render(
@@ -623,6 +673,18 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
           this.height,
           progress
         );
+        if (progress >= 1 && hasValidSelection) {
+          const selItem = this.activeData[this.selectedIndex!];
+          if (selItem) {
+            const pt = this.lineSeries.getPointGeometry(
+              selItem,
+              this.selectedIndex!,
+              this.xScale,
+              this.yScale
+            );
+            this.lineSeries.renderMarkerHighlight(seriesCtx, pt);
+          }
+        }
       }
       Annotations.render(
         seriesCtx,
@@ -675,11 +737,23 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
       const mouseY = e.clientY - rect.top;
 
       if (this.isDragging) {
+        if (Math.hypot(e.clientX - this.dragStartClientX, e.clientY - this.dragStartClientY) > 4) {
+          this.dragMoved = true;
+        }
         this.handlePan(mouseX);
         return;
       }
 
       this.handleHover(mouseX, mouseY);
+    });
+
+    interactionCanvas.addEventListener('click', (e) => {
+      if (this.dragMoved) {
+        this.dragMoved = false;
+        return;
+      }
+      const rect = interactionCanvas.getBoundingClientRect();
+      this.handleClick(e.clientX - rect.left, e.clientY - rect.top);
     });
 
     interactionCanvas.addEventListener('mouseleave', (e) => {
@@ -700,6 +774,9 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
       interactionCanvas.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
         this.isDragging = true;
+        this.dragMoved = false;
+        this.dragStartClientX = e.clientX;
+        this.dragStartClientY = e.clientY;
         const rect = interactionCanvas.getBoundingClientRect();
         this.dragStartX = e.clientX - rect.left;
         this.dragStartView = this.xScale.getViewport();
@@ -937,6 +1014,235 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
   /**
    * 마우스 드래그 이동 거리에 따라 뷰포트 윈도우를 좌우로 이동(Pan)합니다.
    */
+  /**
+   * 클릭 좌표로부터 가장 가까운 데이터 포인트를 검출해 `click` 이벤트 및 선택 상태를 처리합니다.
+   */
+  private handleClick(mouseX: number, mouseY: number): void {
+    const effPadding = this.getEffectivePadding();
+    const plotTop = effPadding.top;
+    const plotBottom = this.height - effPadding.bottom;
+    const plotLeft = effPadding.left;
+    const plotRight = this.width - effPadding.right;
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+
+    if (mouseX < plotLeft || mouseX > plotRight || mouseY < plotTop || mouseY > plotBottom) {
+      if (selOpts.enabled && this.selectedIndex !== null) {
+        this.setSelected(null);
+      }
+      return;
+    }
+
+    const index = this.xScale.invert(mouseX);
+    const slotItem = this.activeData[index];
+    if (!slotItem) {
+      if (selOpts.enabled && this.selectedIndex !== null) {
+        this.setSelected(null);
+      }
+      return;
+    }
+
+    if (this.isMultiSeries()) {
+      if (this.activeSeries.length === 0) return;
+      let closestSeriesKey: string | null = null;
+      let minDistY = Infinity;
+      let closestPt: LinePointGeometry | null = null;
+
+      for (const s of this.activeSeries) {
+        const sItem = s.items[index];
+        if (!sItem) continue;
+        const overrideVal = s.stackedValues ? s.stackedValues[index] : undefined;
+        const pt = s.renderer.getPointGeometry(sItem, index, this.xScale, this.yScale, overrideVal);
+        const dist = Math.abs(pt.y - mouseY);
+        if (dist < minDistY) {
+          minDistY = dist;
+          closestSeriesKey = s.key;
+          closestPt = pt;
+        }
+      }
+      if (!closestPt) return;
+
+      this.emit('click', {
+        item: closestPt.item,
+        index,
+        seriesKey: closestSeriesKey,
+        point: closestPt,
+      });
+
+      if (selOpts.enabled) {
+        const isSame = this.selectedIndex === index && this.selectedSeriesKey === closestSeriesKey;
+        if (selOpts.toggle && isSame) {
+          this.setSelected(null);
+        } else {
+          this.setSelected(index, closestSeriesKey);
+        }
+      }
+      return;
+    }
+
+    const pt = this.lineSeries.getPointGeometry(slotItem, index, this.xScale, this.yScale);
+    this.emit('click', { item: slotItem, index, point: pt });
+    if (selOpts.enabled) {
+      if (selOpts.toggle && this.selectedIndex === index) {
+        this.setSelected(null);
+      } else {
+        this.setSelected(index);
+      }
+    }
+  }
+
+  /**
+   * 선택 상태(강조 포인트/시리즈 + 비선택 시리즈 디밍)를 프로그래매틱하게 설정하거나 해제(`null`)합니다.
+   */
+  public setSelected(index: number | null, seriesKey: string | null = null): void {
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+
+    if (index === null || !Number.isFinite(index) || index < 0 || index >= this.activeData.length) {
+      const changed = this.selectedIndex !== null || this.selectedSeriesKey !== null;
+      this.selectedIndex = null;
+      this.selectedSeriesKey = null;
+      if (changed) {
+        this.render(false);
+        this.emit('select', null);
+        selOpts.onChange?.(null);
+      }
+      return;
+    }
+
+    const normalizedIndex = Math.floor(index);
+    const normalizedSeriesKey = this.isMultiSeries() ? seriesKey : null;
+    this.selectedIndex = normalizedIndex;
+    this.selectedSeriesKey = normalizedSeriesKey;
+    this.render(false);
+
+    const slotItem = this.activeData[normalizedIndex];
+    if (!slotItem) return;
+
+    if (this.isMultiSeries()) {
+      const targetSeries =
+        (normalizedSeriesKey ? this.activeSeries.find((s) => s.key === normalizedSeriesKey) : undefined) ??
+        this.activeSeries[0];
+      if (!targetSeries) return;
+      const sItem = targetSeries.items[normalizedIndex] ?? slotItem;
+      const overrideVal = targetSeries.stackedValues ? targetSeries.stackedValues[normalizedIndex] : undefined;
+      const pt = targetSeries.renderer.getPointGeometry(
+        sItem,
+        normalizedIndex,
+        this.xScale,
+        this.yScale,
+        overrideVal
+      );
+      this.emit('select', {
+        item: sItem,
+        index: normalizedIndex,
+        seriesKey: normalizedSeriesKey,
+        point: pt,
+      });
+      selOpts.onChange?.({
+        index: normalizedIndex,
+        item: sItem,
+        seriesKey: normalizedSeriesKey,
+      });
+    } else {
+      const pt = this.lineSeries.getPointGeometry(slotItem, normalizedIndex, this.xScale, this.yScale);
+      this.emit('select', { item: slotItem, index: normalizedIndex, point: pt });
+      selOpts.onChange?.({ index: normalizedIndex, item: slotItem, seriesKey: null });
+    }
+  }
+
+  /**
+   * 현재 선택된 포인트/시리즈 상태를 반환합니다.
+   */
+  public getSelected(): ChartSelectionState | null {
+    if (this.selectedIndex === null || this.selectedIndex < 0 || this.selectedIndex >= this.activeData.length) {
+      return null;
+    }
+    const slotItem = this.activeData[this.selectedIndex];
+    if (!slotItem) return null;
+    if (this.isMultiSeries() && this.selectedSeriesKey) {
+      const targetSeries = this.activeSeries.find((s) => s.key === this.selectedSeriesKey);
+      const item = targetSeries?.items[this.selectedIndex] ?? slotItem;
+      return { index: this.selectedIndex, item, seriesKey: this.selectedSeriesKey };
+    }
+    return { index: this.selectedIndex, item: slotItem, seriesKey: null };
+  }
+
+  /**
+   * 외부에서 특정 인덱스의 크로스헤어·포인트 마커를 프로그래매틱하게 하이라이트합니다.
+   * 다중 차트 호버 동기화 시 무한 루프를 방지하기 위해 `'hover'` 이벤트는 재발행하지 않습니다.
+   */
+  public highlight(index: number | null, options?: HighlightOptions): void {
+    if (index === null || !Number.isFinite(index) || index < 0 || index >= this.activeData.length) {
+      this.hoveredIndex = null;
+      this.hoveredSeriesKey = null;
+      this.legend.setHoveredKey(null);
+      this.layerManager.clear('interaction');
+      this.tooltip.hide();
+      return;
+    }
+
+    const idx = Math.floor(index);
+    const slotItem = this.activeData[idx];
+    if (!slotItem) return;
+
+    this.hoveredIndex = idx;
+    this.hoveredSeriesKey = this.isMultiSeries() ? (options?.seriesKey ?? null) : null;
+
+    if (this.isMultiSeries()) {
+      const pointsAtSlot: { series: NormalizedLineSeries; pt: LinePointGeometry }[] = [];
+      let targetPt: LinePointGeometry | undefined;
+      for (const s of this.activeSeries) {
+        const sItem = s.items[idx];
+        if (!sItem) continue;
+        const overrideVal = s.stackedValues ? s.stackedValues[idx] : undefined;
+        const pt = s.renderer.getPointGeometry(sItem, idx, this.xScale, this.yScale, overrideVal);
+        pointsAtSlot.push({ series: s, pt });
+        if (this.hoveredSeriesKey && s.key === this.hoveredSeriesKey) {
+          targetPt = pt;
+        }
+      }
+      this.legend.setHoveredKey(this.hoveredSeriesKey);
+      this.renderHoverState(targetPt ?? pointsAtSlot[0]?.pt);
+
+      if (options?.showTooltip && pointsAtSlot.length > 0) {
+        const entries: TooltipEntry[] = pointsAtSlot.map(({ series, pt }) => ({
+          seriesKey: series.key,
+          seriesName: series.name,
+          color: series.swatchColor,
+          value: pt.item.value,
+          item: pt.item,
+          highlighted: series.key === this.hoveredSeriesKey,
+        }));
+        const topY = Math.min(...pointsAtSlot.map((p) => p.pt.y));
+        const totalSum = pointsAtSlot.reduce((acc, p) => acc + p.pt.item.value, 0);
+        const showTotal = Boolean(this.options.stacked && pointsAtSlot.length > 1);
+        this.tooltip.showMulti(
+          (targetPt ?? pointsAtSlot[0].pt).x,
+          topY,
+          slotItem.label,
+          entries,
+          idx,
+          showTotal ? '합계 (Total)' : undefined,
+          showTotal ? totalSum.toLocaleString() : undefined
+        );
+      }
+      return;
+    }
+
+    const pt = this.lineSeries.getPointGeometry(slotItem, idx, this.xScale, this.yScale);
+    this.legend.setHoveredKey(this.getItemLegendKey(slotItem, idx));
+    this.renderHoverState(pt);
+    if (options?.showTooltip) {
+      this.tooltip.show(pt.x, pt.y, slotItem, idx);
+    }
+  }
+
+  /**
+   * 프로그래매틱 하이라이트를 해제합니다.
+   */
+  public clearHighlight(): void {
+    this.highlight(null);
+  }
+
   private handlePan(currentMouseX: number): void {
     const deltaX = currentMouseX - this.dragStartX;
     const step = this.xScale.step();
@@ -1088,6 +1394,21 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
       this.options.tooltip = { ...this.options.tooltip, ...options.tooltip };
       this.tooltip.updateOptions(this.options.tooltip);
     }
+    if (options.selection !== undefined) {
+      this.options.selection = options.selection;
+      const nextSel = normalizeSelectionOptions(options.selection);
+      if (typeof options.selection === 'object' && options.selection !== null) {
+        if ('selectedIndex' in options.selection) {
+          this.selectedIndex = nextSel.selectedIndex;
+        }
+        if ('selectedSeriesKey' in options.selection) {
+          this.selectedSeriesKey = nextSel.selectedSeriesKey;
+        }
+      } else if (options.selection === false) {
+        this.selectedIndex = null;
+        this.selectedSeriesKey = null;
+      }
+    }
     if (options.annotations !== undefined) {
       this.options.annotations = options.annotations;
     }
@@ -1187,8 +1508,18 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
     );
     if (axesSvg) body.push(axesSvg);
 
+    const selOpts = normalizeSelectionOptions(this.options.selection);
+    const hasValidSelection =
+      this.selectedIndex !== null &&
+      this.selectedIndex >= 0 &&
+      this.selectedIndex < this.activeData.length;
+
     if (this.isMultiSeries()) {
       this.activeSeries.forEach((s, idx) => {
+        const seriesAlpha =
+          hasValidSelection && this.selectedSeriesKey && s.key !== this.selectedSeriesKey
+            ? selOpts.dimOpacity
+            : 1;
         const seriesSvg = s.renderer.toSvgElements({
           seriesName: s.name,
           seriesIdSuffix: String(idx),
@@ -1201,6 +1532,11 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
           defs,
           stackedValues: s.stackedValues,
           baseValues: s.baseValues,
+          seriesAlpha,
+          selectedIndex:
+            hasValidSelection && (!this.selectedSeriesKey || s.key === this.selectedSeriesKey)
+              ? this.selectedIndex
+              : null,
         });
         if (seriesSvg) body.push(seriesSvg);
       });
@@ -1215,6 +1551,7 @@ export class LineChart extends EventEmitter<LineChartEventMap> {
         width: svgW,
         height: svgH,
         defs,
+        selectedIndex: hasValidSelection ? this.selectedIndex : null,
       });
       if (seriesSvg) body.push(seriesSvg);
     }

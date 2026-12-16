@@ -14,7 +14,7 @@ src/
 ├── scale/                  # 데이터 ↔ 픽셀 좌표 변환 엔진 (Scale, LinearScale, BandScale)
 ├── series/                 # 순수 Canvas 2D 도형 및 SVG 직렬화 렌더러 (BarSeries, LineSeries, PieSeries, FunnelSeries)
 ├── components/             # 보조 시각화 및 DOM 인터랙션 컴포넌트 (Axis, Grid, Annotations, Tooltip, Legend)
-└── utils/                  # 드로잉(canvas), 디자인 토큰(tokens), 반응형(responsive), SVG 직렬화(svg)
+└── utils/                  # 드로잉(canvas), 디자인 토큰(tokens), 반응형(responsive), 선택/동기화(selection), SVG 직렬화(svg)
 ```
 
 ---
@@ -56,6 +56,7 @@ flowchart LR
    - `PieChart`: 중심점 기준 극좌표 `(distance, atan2)`로 조각을 판정하며, 호버 시 `hoverRatios[]`를 `requestAnimationFrame` Lerp(`smoothing = 0.22`)로 보간하여 부드러운 팝아웃(`series` 레이어 재렌더)을 구동합니다.
    - `FunnelChart`: `isPointInStage()`의 Ray-casting 다각형 내부 판정 알고리즘으로 호버 단계를 검출합니다.
    - 모든 차트에서 호버 변경 시 `Legend.setHoveredKey()`, `Tooltip.show()`/`showMulti()`, `EventEmitter.emit('hover', ...)`가 양방향 동기화됩니다.
+   - 모든 차트는 `click` / `select` 이벤트, `setSelected()` / `getSelected()`, `highlight()` / `clearHighlight()` 및 `syncChartHighlights()` 다중 차트 호버 동기화를 제공합니다. `BarChart`/`LineChart`는 드래그 팬(`> 4px`) 직후 오클릭을 자동 억제합니다.
 5. **SVG 벡터 추출 (`toSVG`)**
    - 현재 활성 데이터와 `getEffectivePadding(svgW, svgH)`를 기준으로 `Grid`, `Annotations (Back)`, `Axes`, `Series`, `Annotations (Front)`, `Legend`의 SVG 그룹을 조합해 `wrapSvgDocument()`로 반환합니다. `BarChart`/`LineChart`는 추출 직후 원래 캔버스 스케일 범위를 `syncScaleRanges()`로 복원합니다.
 
@@ -69,7 +70,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **데이터 캐시** | `activeData`, `allNormalizedSeries`, `activeSeries`, `slices`, `stages` | `constructor`, `update()`, `Legend` 토글 시 |
 | **뷰포트 & 크기** | `width`, `height`, `padding`, `xScale._viewStart/_viewEnd` | `ResizeObserver`, `resize()`, 휠 줌, 드래그 팬 |
-| **인터랙션 상태** | `hoveredIndex`, `hoveredSeriesKey`, `hoveredLegendKey`, `isDragging`, `hoverRatios[]` | 마우스/터치 이벤트, 범례 호버 |
+| **인터랙션 상태** | `hoveredIndex`, `hoveredSeriesKey`, `hoveredLegendKey`, `selectedIndex`, `selectedSeriesKey`, `isDragging`, `hoverRatios[]` | 마우스/터치/클릭 이벤트, 범례 호버, `setSelected()`/`highlight()` |
 | **애니메이션 제어** | `animator (rafId)`, `hoverRafId`, `hasRenderedOnce` | 최초 `resize()` 1회 자동 재생, `update()` 데이터/모드 변경 시, `replayAnimation()` |
 
 ### 3.2 렌더링 최적화 기법
