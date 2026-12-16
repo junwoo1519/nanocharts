@@ -24,6 +24,21 @@
 
 ---
 
+## [2026-12-16 13:30] `v1.0.0` 메이저 버전 승격 및 전체 문서·Figma 플러그인 메타데이터 동기화
+
+- **변경된 파일 목록:**
+  - 수정: `package.json`, `package-lock.json`, `scripts/build-figma-plugin.mjs`, `figma-plugin/src/ui.template.html`, `README.md`, `ANALYSIS.md`, `AGENTS.md`, `GEMINI.md`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/EDGE_CASES.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `package.json` 및 `package-lock.json`의 패키지 버전을 `0.1.27`에서 정식 메이저 릴리스 버전 `1.0.0`으로 상향함.
+  - `figma-plugin/src/ui.template.html`의 상단 스튜디오 배지(`v0.1.7 Studio` 하드코딩)를 `v1.0.0 Studio`로 갱신하고 `NANOCHARTS_BUILD_META.version`과 런타임 동기화되도록 보강함. `scripts/build-figma-plugin.mjs`와 `ui.template.html`의 기본 폴백 버전도 `1.0.0`으로 통일함.
+  - 루트 문서(`README.md`, `ANALYSIS.md`, `AGENTS.md`, `GEMINI.md`)와 스펙 문서(`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/EDGE_CASES.md`) 전체 8종의 버전 표기를 `v1.0.0`으로 일괄 동기화하고, `AGENTS.md`/`README.md`/`ANALYSIS.md`에 최근 추가된 모듈(`Annotations`, `EmptyState`, `selection`, 가로형 바, 축 확장, 툴팁 커스터마이징) 요약을 반영함.
+  - `npm.cmd run build:figma` 및 `npm.cmd pack --dry-run`으로 `@ju9nu7/nanocharts@1.0.0` 라이브러리·Figma 플러그인 번들(`version.json`: `1.0.0`)과 배포 패키지 정합성을 검증함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/EDGE_CASES.md`, `README.md`, `ANALYSIS.md`, `AGENTS.md`, `GEMINI.md`)
+- **다음 세션 주의사항:** git 커밋·푸시 및 `npm.cmd publish --access public` 정식 배포는 사용자 확인 후 실행해야 함.
+
+---
+
 ## [2026-12-16 13:26] 빈 데이터 상태(`emptyState`) 선언적 렌더링 구현 (전체 5종 차트 · SVG · Figma 플러그인 통합)
 
 - **변경된 파일 목록:**

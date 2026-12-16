@@ -1,4 +1,4 @@
-const NANOCHARTS_BUILD_META = {"version":"0.1.26","buildId":"0.1.26-1797395086584","buildTime":1797395086584,"builtAt":"2026-12-16T04:24:46.584Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
+const NANOCHARTS_BUILD_META = {"version":"1.0.0","buildId":"1.0.0-1797395404606","buildTime":1797395404606,"builtAt":"2026-12-16T04:30:04.606Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
 /**
  * @fileoverview NanoCharts Figma Plugin Sandbox Controller (code.ts)
  *

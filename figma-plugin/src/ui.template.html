@@ -911,7 +911,7 @@
   <!-- 좌측 옵션 컨트롤 -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>NanoCharts <span class="badge">v0.1.7 Studio</span></h1>
+      <h1>NanoCharts <span class="badge" id="studio-version-badge">v1.0.0 Studio</span></h1>
       <button class="btn-mini" id="toggle-all-sections-btn" title="모든 옵션 섹션을 한 번에 접거나 펼칩니다">모두 접기</button>
     </div>
 
@@ -4397,17 +4397,21 @@
     // GitHub (junwoo1519/nanocharts) & npm CDN 원격 자동 업데이트 (OTA) 체크
     // =========================================================================
     const otaBadgeEl = document.getElementById('ota-status-badge');
+    const studioVersionBadgeEl = document.getElementById('studio-version-badge');
     const localMeta =
       typeof NANOCHARTS_BUILD_META !== 'undefined'
         ? NANOCHARTS_BUILD_META
         : {
-            version: '0.1.7',
-            buildId: '0.1.7-0',
+            version: '1.0.0',
+            buildId: '1.0.0-0',
             buildTime: 0,
             githubRepo: 'junwoo1519/nanocharts',
             githubBranch: 'main',
             npmPackage: '@ju9nu7/nanocharts',
           };
+    if (studioVersionBadgeEl && localMeta.version) {
+      studioVersionBadgeEl.textContent = `v${localMeta.version} Studio`;
+    }
 
     async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
       const controller = new AbortController();

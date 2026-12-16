@@ -30,8 +30,8 @@ fs.mkdirSync(outDir, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
 const buildTime = Date.now();
 const buildMeta = {
-  version: pkg.version || '0.1.7',
-  buildId: `${pkg.version || '0.1.7'}-${buildTime}`,
+  version: pkg.version || '1.0.0',
+  buildId: `${pkg.version || '1.0.0'}-${buildTime}`,
   buildTime,
   builtAt: new Date(buildTime).toISOString(),
   githubRepo: 'junwoo1519/nanocharts',

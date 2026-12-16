@@ -1,6 +1,6 @@
 # AGENTS.md — Developer & AI Agent Guide for `@ju9nu7/nanocharts`
 
-> **문서 목적:** AI 에이전트 및 기여자가 `@ju9nu7/nanocharts` (`v0.1.21`) 코드베이스의 아키텍처 원칙, 번들 제약, 컨벤션, 빌드/검증 명령어 및 **세션 간 작업 기록 프로토콜**을 일관되게 준수하도록 안내합니다.
+> **문서 목적:** AI 에이전트 및 기여자가 `@ju9nu7/nanocharts` (`v1.0.0`) 코드베이스의 아키텍처 원칙, 번들 제약, 컨벤션, 빌드/검증 명령어 및 **세션 간 작업 기록 프로토콜**을 일관되게 준수하도록 안내합니다.
 
 ---
 
@@ -67,14 +67,17 @@ src/
 │   ├── PieSeries.ts        # 파이/도넛 아크 연산, DEFAULT_PALETTE, 리더라인/중앙 텍스트, SVG 직렬화
 │   └── FunnelSeries.ts     # 퍼널 도형 연산, Ray-casting 히트 테스팅, 전환율 라벨, SVG 직렬화
 ├── components/
-│   ├── Axis.ts             # X/Y축 눈금선 및 라벨 렌더링 (이진 탐색 말줄임)
+│   ├── Axis.ts             # X/Y축 눈금선, 단위/타이틀, 고정 범위(min/max) 및 라벨 렌더링 (이진 탐색 말줄임)
 │   ├── Grid.ts             # X/Y 격자선, 줄무늬 배경, 플롯 외곽 박스
-│   ├── Tooltip.ts          # 단일/다중 통합 부동형 DOM 툴팁 (경계 클램핑·반전, HTML 이스케이프)
+│   ├── Annotations.ts      # 기준선(Reference Line) 및 목표 구간(Reference Band) 어노테이션
+│   ├── EmptyState.ts       # 빈 데이터 상태(emptyState) 선언적 가이드 및 안내 문구 렌더러
+│   ├── Tooltip.ts          # 단일/다중 통합 부동형 DOM 툴팁 (테마·스타일·꼬리표·헤드리스·XSS 방어)
 │   └── Legend.ts           # 12방향 범례 배치, 클릭 토글 및 양방향 호버 연동
 ├── utils/
 │   ├── canvas.ts           # normalizeBorderRadius, drawRoundedRect, createGradient
 │   ├── tokens.ts           # DESIGN_TOKENS, RADIUS_TOKENS, SPACING_TOKENS, resolveColor, adjustColorHsl, buildCssFontString
 │   ├── responsive.ts       # normalizeResponsiveOptions, resolveContainerDimensions, computeResponsivePadding
+│   ├── selection.ts        # 클릭 선택 정규화 및 다중 차트 호버 동기화(syncChartHighlights)
 │   └── svg.ts              # Figma 호환 순수 벡터 SVG 직렬화 유틸리티
 └── index.ts                # 라이브러리 공개 진입점
 
@@ -128,6 +131,6 @@ npx.cmd publint
 # 배포 파일 목록 사전 검증
 npm.cmd pack --dry-run
 
-# npm 정식 공개 배포 (SemVer 버전 증가 후 실행, 현재 v0.1.21)
+# npm 정식 공개 배포 (SemVer 버전 증가 후 실행, 현재 v1.0.0)
 npm.cmd publish --access public
 ```
