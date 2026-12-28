@@ -1444,6 +1444,28 @@ export function buildSvgEmptyStateGroup(
           `<rect id="Empty Guide Stage (${i + 1})" x="${fmt(bx)}" y="${fmt(by)}" width="${fmt(bw)}" height="${fmt(barH)}" rx="6" ry="6" fill="none" stroke="${escapeXml(parsedGuide.color)}" stroke-opacity="${fmt(parsedGuide.opacity * 0.45)}" stroke-width="1" stroke-dasharray="4 4" />`
         );
       }
+    } else if (chartKind === 'radar') {
+      const radius = Math.max(24, Math.min(plotW, plotH) * 0.36);
+      const sides = 6;
+      const ringOp = fmt(parsedGuide.opacity * 0.45);
+      for (let lv = 1; lv <= 3; lv++) {
+        const r = (radius * lv) / 3;
+        const pts: string[] = [];
+        for (let i = 0; i < sides; i++) {
+          const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+          pts.push(`${fmt(centerX + Math.cos(angle) * r)},${fmt(centerY + Math.sin(angle) * r)}`);
+        }
+        els.push(
+          `<polygon id="Empty Guide Web (${lv})" points="${pts.join(' ')}" fill="none" stroke="${escapeXml(parsedGuide.color)}" stroke-opacity="${ringOp}" stroke-width="1" stroke-dasharray="4 4" />`
+        );
+      }
+      const spokeOp = fmt(parsedGuide.opacity * 0.32);
+      for (let i = 0; i < sides; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+        els.push(
+          `<line id="Empty Guide Spoke (${i + 1})" x1="${fmt(centerX)}" y1="${fmt(centerY)}" x2="${fmt(centerX + Math.cos(angle) * radius)}" y2="${fmt(centerY + Math.sin(angle) * radius)}" stroke="${escapeXml(parsedGuide.color)}" stroke-opacity="${spokeOp}" stroke-width="1" />`
+        );
+      }
     }
   }
 

@@ -336,7 +336,7 @@
     }
     .seg-group {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 3px;
       background: #F4F4F5;
       padding: 3px;
@@ -951,6 +951,7 @@
               <button class="seg-btn" data-type="donut">Donut</button>
               <button class="seg-btn" data-type="pie">Pie</button>
               <button class="seg-btn" data-type="funnel">Funnel</button>
+              <button class="seg-btn" data-type="radar">Radar</button>
             </div>
           </div>
 
@@ -1223,6 +1224,66 @@
                 <input type="range" id="funnel-gap-slider" min="0" max="6" value="2" step="1" />
               </div>
             </div>
+          </div>
+
+          <!-- Radar 전용 -->
+          <div id="radar-controls" style="display:none;flex-direction:column;gap:10px;">
+            <div class="row-2">
+              <div class="field">
+                <label>격자 형태 (Shape)</label>
+                <select id="radar-shape-select">
+                  <option value="polygon" selected>다각형 거미줄 (Polygon)</option>
+                  <option value="circle">동심원 (Circle)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>꼭짓점 연결 (Curve)</label>
+                <select id="radar-curve-select">
+                  <option value="linear" selected>직선 (Linear)</option>
+                  <option value="smooth">부드러운 곡선 (Smooth)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>격자 단계 수 <span class="val-badge" id="radar-levels-txt">5단</span></label>
+                <div class="slider-box">
+                  <input type="range" id="radar-levels-slider" min="2" max="8" value="5" step="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label>영역 투명도 <span class="val-badge" id="radar-opacity-txt">22%</span></label>
+                <div class="slider-box">
+                  <input type="range" id="radar-opacity-slider" min="0" max="70" value="22" step="2" />
+                </div>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>외곽선 두께 <span class="val-badge" id="radar-linewidth-txt">2px</span></label>
+                <div class="slider-box">
+                  <input type="range" id="radar-linewidth-slider" min="1" max="4" value="2" step="0.5" />
+                </div>
+              </div>
+              <div class="field">
+                <label>최대 기준값 (Max) <span class="val-badge" id="radar-max-txt">자동</span></label>
+                <input type="number" id="radar-max-input" placeholder="예: 100 (비우면 자동)" min="0" step="10" />
+              </div>
+            </div>
+            <div class="row-2">
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-radar-ticks" checked />
+                <span>단계 수치 눈금</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-radar-points" checked />
+                <span>꼭짓점 포인트</span>
+              </label>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chk-radar-altfill" />
+              <span>동심 격자 교차 음영 (Alternate Fill)</span>
+            </label>
           </div>
         </div>
       </section>
@@ -1803,6 +1864,16 @@
       funnelGap: 4,
       funnelGapToken: 'gap/gap-1',
       funnelLabelPos: 'inside',
+      radarShape: 'polygon',
+      radarCurve: 'linear',
+      radarLevels: 5,
+      radarFillOpacity: 0.22,
+      radarLineWidth: 2,
+      radarMaxValue: 0,
+      radarShowTicks: true,
+      radarShowPoints: true,
+      radarAlternateFill: false,
+      radarLabelPos: 'outside',
       paddingToken: 'padding/p-6',
       paddingPx: 24,
       gapToken: 'gap/gap-2',
@@ -2221,12 +2292,17 @@
         { value: 'outside', label: '바깥 측면 (outside)' },
         { value: 'none', label: '숨김 (none)' },
       ],
+      radar: [
+        { value: 'outside', label: '꼭짓점 바깥 (outside)' },
+        { value: 'none', label: '숨김 (none)' },
+      ],
     };
 
     function getCurrentLabelPositionValue() {
       if (state.chartType === 'bar') return state.barLabelPos || 'auto';
       if (state.chartType === 'line') return state.lineLabelPos || 'top-outside';
       if (state.chartType === 'funnel') return state.funnelLabelPos || 'inside';
+      if (state.chartType === 'radar') return state.radarLabelPos || 'outside';
       return state.pieLabelPos || 'outside';
     }
 
@@ -2257,6 +2333,7 @@
       const isPie = state.chartType === 'pie';
       const isCircular = isDonut || isPie;
       const isFunnel = state.chartType === 'funnel';
+      const isRadar = state.chartType === 'radar';
 
       document.getElementById('series-mode-field').style.display = isCircular || isFunnel ? 'none' : '';
       document.getElementById('series-names-field').style.display =
@@ -2269,6 +2346,8 @@
       if (donutHoleField) donutHoleField.style.display = isDonut ? '' : 'none';
       if (pieGapRow) pieGapRow.style.gridTemplateColumns = isDonut ? '' : '1fr';
       document.getElementById('funnel-controls').style.display = isFunnel ? 'flex' : 'none';
+      const radarControlsEl = document.getElementById('radar-controls');
+      if (radarControlsEl) radarControlsEl.style.display = isRadar ? 'flex' : 'none';
       document.getElementById('grid-controls').style.display = isBar || isLine ? '' : 'none';
       const refLineFieldsEl = document.getElementById('ref-line-fields');
       const refBandFieldsEl = document.getElementById('ref-band-fields');
@@ -2329,12 +2408,19 @@
                   sub: 'Pie 전용',
                   toc: 'Pie 도형',
                 }
-              : {
-                  title: 'Funnel 도형 스타일',
-                  desc: '진행 방향 · 도형 모양 · 단계 간격 조절',
-                  sub: 'Funnel 전용',
-                  toc: 'Funnel 도형',
-                };
+              : isRadar
+                ? {
+                    title: 'Radar 도형 스타일',
+                    desc: '격자 모양(다각형/원형) · 단계 수 · 영역 투명도',
+                    sub: 'Radar 전용',
+                    toc: 'Radar 도형',
+                  }
+                : {
+                    title: 'Funnel 도형 스타일',
+                    desc: '진행 방향 · 도형 모양 · 단계 간격 조절',
+                    sub: 'Funnel 전용',
+                    toc: 'Funnel 도형',
+                  };
 
       if (shapeTitleEl) shapeTitleEl.textContent = shapeMeta.title;
       if (shapeDescEl) shapeDescEl.textContent = shapeMeta.desc;
@@ -2489,7 +2575,12 @@
       const hasLeftLegend = state.legendPos !== 'none' && state.legendPos.startsWith('left');
       const hasRightLegend = state.legendPos !== 'none' && state.legendPos.startsWith('right');
 
-      if (state.chartType === 'donut' || state.chartType === 'pie' || state.chartType === 'funnel') {
+      if (
+        state.chartType === 'donut' ||
+        state.chartType === 'pie' ||
+        state.chartType === 'funnel' ||
+        state.chartType === 'radar'
+      ) {
         return {
           top: basePad + (hasTopLegend ? 20 : 4),
           right: basePad + (hasRightLegend ? 96 : 8),
@@ -2687,6 +2778,57 @@
           },
           legend: legendOpt,
         });
+      } else if (state.chartType === 'radar') {
+        const radarLabelPos = state.radarLabelPos || 'outside';
+        const radarMax = state.radarMaxValue && state.radarMaxValue > 0 ? state.radarMaxValue : undefined;
+        const altBandHex = useTokenColor(
+          state.surfaceMode === 'dark' ? 'overlay/white/lowest' : 'overlay/gray/-'
+        );
+        activeChart = new RadarChart(containerEl, {
+          data: isMulti ? undefined : previewSingleData,
+          series: isMulti ? previewMultiSeries : undefined,
+          xLabels: isMulti && !forceEmptyPreview ? xLabels : undefined,
+          padding: padOpt,
+          font: fontOpt,
+          tooltip: tooltipOpt,
+          selection: selectionOpt,
+          emptyState: emptyStateOpt,
+          animation: animOpt,
+          responsive: { enabled: true },
+          radar: {
+            shape: state.radarShape || 'polygon',
+            curve: state.radarCurve || 'linear',
+            levels: state.radarLevels || 5,
+            maxValue: radarMax,
+            fillOpacity: state.radarFillOpacity ?? 0.22,
+            lineWidth: state.radarLineWidth ?? 2,
+            colors: palette,
+            grid: {
+              visible: true,
+              color: gridHex,
+              alternateFill: Boolean(state.radarAlternateFill),
+              alternateColor: altBandHex,
+            },
+            axisLabels: {
+              visible: true,
+              color: strongTextHex,
+            },
+            tickLabels: {
+              visible: state.radarShowTicks !== false,
+              color: labelHex,
+            },
+          },
+          points: {
+            visible: state.radarShowPoints !== false,
+            fill: bgHex,
+          },
+          labels: {
+            visible: state.showLabels && radarLabelPos !== 'none',
+            offset: labelOffsetVal,
+            color: strongTextHex,
+          },
+          legend: legendOpt,
+        });
       } else if (state.chartType === 'donut') {
         const isPxGap = (state.pieGapMode || 'px') === 'px';
         const holeRatio = Math.max(0.2, state.holeRatio || 0.6);
@@ -2809,6 +2951,7 @@
         donut: `NanoChart — Donut`,
         pie: `NanoChart — Pie`,
         funnel: `NanoChart — Funnel (${state.funnelDirection})`,
+        radar: `NanoChart — Radar (${state.radarShape || 'polygon'})`,
       };
 
       parent.postMessage(
@@ -2939,6 +3082,15 @@
           const val = cur;
           cur = Math.max(80, Math.floor(cur * (0.55 + Math.random() * 0.28)));
           return `${st}: ${val}`;
+        });
+        state.rawText = lines.join('\n');
+      } else if (state.chartType === 'radar') {
+        const metrics = ['속도', '안정성', '확장성', '보안', 'UX', '비용효율'];
+        const lines = metrics.map((m) => {
+          const v1 = Math.floor(Math.random() * 45) + 52;
+          const v2 = Math.floor(Math.random() * 45) + 45;
+          const v3 = Math.floor(Math.random() * 40) + 38;
+          return `${m}: ${v1}, ${v2}, ${v3}`;
         });
         state.rawText = lines.join('\n');
       } else {
@@ -3122,6 +3274,7 @@
       if (state.chartType === 'bar') state.barLabelPos = val;
       else if (state.chartType === 'line') state.lineLabelPos = val;
       else if (state.chartType === 'funnel') state.funnelLabelPos = val;
+      else if (state.chartType === 'radar') state.radarLabelPos = val;
       else state.pieLabelPos = val;
       renderPreview();
     });
@@ -3223,6 +3376,60 @@
       state.funnelGapToken = item.token;
       state.funnelGap = item.px;
       document.getElementById('funnel-gap-txt').innerText = item.label;
+      renderPreview();
+    });
+
+    document.getElementById('radar-shape-select').addEventListener('change', (e) => {
+      state.radarShape = e.target.value === 'circle' ? 'circle' : 'polygon';
+      renderPreview();
+    });
+
+    document.getElementById('radar-curve-select').addEventListener('change', (e) => {
+      state.radarCurve = e.target.value === 'smooth' ? 'smooth' : 'linear';
+      renderPreview();
+    });
+
+    document.getElementById('radar-levels-slider').addEventListener('input', (e) => {
+      const val = Math.max(2, Math.min(8, parseInt(e.target.value, 10) || 5));
+      state.radarLevels = val;
+      document.getElementById('radar-levels-txt').innerText = `${val}단`;
+      renderPreview();
+    });
+
+    document.getElementById('radar-opacity-slider').addEventListener('input', (e) => {
+      const pct = Math.max(0, Math.min(70, parseInt(e.target.value, 10) || 0));
+      state.radarFillOpacity = Number((pct / 100).toFixed(2));
+      document.getElementById('radar-opacity-txt').innerText = `${pct}%`;
+      renderPreview();
+    });
+
+    document.getElementById('radar-linewidth-slider').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value) || 2;
+      state.radarLineWidth = val;
+      document.getElementById('radar-linewidth-txt').innerText = `${val}px`;
+      renderPreview();
+    });
+
+    document.getElementById('radar-max-input').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      state.radarMaxValue = !Number.isNaN(val) && val > 0 ? val : 0;
+      document.getElementById('radar-max-txt').innerText =
+        state.radarMaxValue > 0 ? `${state.radarMaxValue}` : '자동';
+      renderPreview();
+    });
+
+    document.getElementById('chk-radar-ticks').addEventListener('change', (e) => {
+      state.radarShowTicks = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('chk-radar-points').addEventListener('change', (e) => {
+      state.radarShowPoints = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('chk-radar-altfill').addEventListener('change', (e) => {
+      state.radarAlternateFill = e.target.checked;
       renderPreview();
     });
 
@@ -3679,6 +3886,27 @@
           `  labels: {\n    visible: ${state.showLabels && funnelLabelPos !== 'none'},\n    position: '${funnelLabelPos}',\n    offset: ${labelOffsetVal},\n    color: '${funnelLabelPos === 'inside' ? insideLabelToken : strongTextToken}',\n  },`
         );
         optionsLines.push(legendCode);
+      } else if (state.chartType === 'radar') {
+        className = 'RadarChart';
+        const radarLabelPos = state.radarLabelPos || 'outside';
+        const radarMax = state.radarMaxValue && state.radarMaxValue > 0 ? state.radarMaxValue : undefined;
+        if (isMulti) {
+          optionsLines.push(`  xLabels: ${JSON.stringify(xLabels)},`);
+          optionsLines.push(`  series: [\n${seriesCode}\n  ],`);
+        } else {
+          optionsLines.push(`  data: [\n${dataCode}\n  ],`);
+        }
+        const maxValLine = radarMax ? `\n    maxValue: ${radarMax},` : '';
+        optionsLines.push(
+          `  radar: {\n    shape: '${state.radarShape || 'polygon'}',\n    curve: '${state.radarCurve || 'linear'}',\n    levels: ${state.radarLevels || 5},${maxValLine}\n    fillOpacity: ${state.radarFillOpacity ?? 0.22},\n    lineWidth: ${state.radarLineWidth ?? 2},\n    colors: ${JSON.stringify(cssTokens)},\n    grid: {\n      visible: true,\n      color: '${gridToken}',\n      alternateFill: ${Boolean(state.radarAlternateFill)},\n      alternateColor: '${bandToken}',\n    },\n    axisLabels: { visible: true, color: '${strongTextToken}' },\n    tickLabels: { visible: ${state.radarShowTicks !== false}, color: '${labelToken}' },\n  },`
+        );
+        optionsLines.push(
+          `  points: {\n    visible: ${state.radarShowPoints !== false},\n    fill: '${bgToken}',\n  },`
+        );
+        optionsLines.push(
+          `  labels: {\n    visible: ${state.showLabels && radarLabelPos !== 'none'},\n    offset: ${labelOffsetVal},\n    color: '${strongTextToken}',\n  },`
+        );
+        optionsLines.push(legendCode);
       } else if (state.chartType === 'donut') {
         className = 'DonutChart';
         const isPxGap = (state.pieGapMode || 'px') === 'px';
@@ -4075,6 +4303,31 @@
           const fGapItem = FUNNEL_GAP_STEPS[fGapIdx] || FUNNEL_GAP_STEPS[2];
           document.getElementById('funnel-gap-slider').value = fGapIdx;
           document.getElementById('funnel-gap-txt').innerText = fGapItem.label;
+          state.radarShape = state.radarShape === 'circle' ? 'circle' : 'polygon';
+          state.radarCurve = state.radarCurve === 'smooth' ? 'smooth' : 'linear';
+          state.radarLevels = Math.max(2, Math.min(8, parseInt(state.radarLevels, 10) || 5));
+          state.radarFillOpacity = state.radarFillOpacity ?? 0.22;
+          state.radarLineWidth = state.radarLineWidth ?? 2;
+          state.radarMaxValue = state.radarMaxValue && state.radarMaxValue > 0 ? state.radarMaxValue : 0;
+          state.radarShowTicks = state.radarShowTicks !== false;
+          state.radarShowPoints = state.radarShowPoints !== false;
+          state.radarAlternateFill = Boolean(state.radarAlternateFill);
+          document.getElementById('radar-shape-select').value = state.radarShape;
+          document.getElementById('radar-curve-select').value = state.radarCurve;
+          document.getElementById('radar-levels-slider').value = state.radarLevels;
+          document.getElementById('radar-levels-txt').innerText = `${state.radarLevels}단`;
+          const radarOpPct = Math.round(state.radarFillOpacity * 100);
+          document.getElementById('radar-opacity-slider').value = radarOpPct;
+          document.getElementById('radar-opacity-txt').innerText = `${radarOpPct}%`;
+          document.getElementById('radar-linewidth-slider').value = state.radarLineWidth;
+          document.getElementById('radar-linewidth-txt').innerText = `${state.radarLineWidth}px`;
+          document.getElementById('radar-max-input').value =
+            state.radarMaxValue > 0 ? state.radarMaxValue : '';
+          document.getElementById('radar-max-txt').innerText =
+            state.radarMaxValue > 0 ? `${state.radarMaxValue}` : '자동';
+          document.getElementById('chk-radar-ticks').checked = state.radarShowTicks;
+          document.getElementById('chk-radar-points').checked = state.radarShowPoints;
+          document.getElementById('chk-radar-altfill').checked = state.radarAlternateFill;
           const padIdx = Math.max(
             0,
             PADDING_STEPS.findIndex((s) => s.px === (state.paddingPx ?? 24) || s.token === state.paddingToken)

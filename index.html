@@ -195,6 +195,7 @@
           <button class="btn active" data-type="bar">📊 Bar</button>
           <button class="btn" data-type="line">📈 Line / Area</button>
           <button class="btn" data-type="pie">🍩 Pie / Donut</button>
+          <button class="btn" data-type="radar">🕸️ Radar</button>
         </div>
       </div>
 
@@ -244,6 +245,15 @@
       <div class="control-group" id="pie-hole-control" style="display: none;">
         <label>도넛 내부 반지름: <span id="hole-val">60%</span></label>
         <input type="range" id="hole-range" min="0" max="80" value="60" step="5" />
+      </div>
+
+      <!-- 레이더 격자 형태 (Radar 전용) -->
+      <div class="control-group" id="radar-shape-control" style="display: none;">
+        <label>레이더 격자 (Shape)</label>
+        <select id="radar-shape-select">
+          <option value="polygon">다각형 (polygon)</option>
+          <option value="circle">동심원 (circle)</option>
+        </select>
       </div>
 
       <!-- 라벨 위치 -->

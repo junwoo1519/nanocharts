@@ -1,9 +1,11 @@
-import { BarChart, LineChart, PieChart } from '../src';
+import { BarChart, LineChart, PieChart, RadarChart } from '../src';
 import type {
   DataItem,
   BarChartOptions,
   LineChartOptions,
   PieChartOptions,
+  RadarChartOptions,
+  RadarShape,
   BarSeriesDataset,
   LineSeriesDataset,
   BarGroupMode,
@@ -14,7 +16,7 @@ import type {
   LegendOptions,
 } from '../src';
 
-type ChartMode = 'bar' | 'line' | 'pie';
+type ChartMode = 'bar' | 'line' | 'pie' | 'radar';
 type SeriesMode = 'single' | 'grouped' | 'stacked' | 'percent';
 type ThemeType = 'indigo-purple' | 'cyber-cyan' | 'conditional' | 'warm-orange';
 
@@ -296,6 +298,7 @@ let currentRadius = 6;
 let currentWidthRatio = 0.65;
 let currentCurve: LineCurveType = 'smooth';
 let currentHoleRatio = 0.6;
+let currentRadarShape: RadarShape = 'polygon';
 let currentEasing: EasingType = 'easeOutQuart';
 let currentLegendPos: LegendPosition | 'none' = 'top';
 
@@ -307,7 +310,7 @@ function getLegendConfig(): LegendOptions {
     visible: true,
     position: currentLegendPos,
     align: currentLegendPos === 'top' || currentLegendPos === 'bottom' ? 'center' : 'center',
-    markerShape: currentMode === 'pie' ? 'circle' : 'rounded',
+    markerShape: currentMode === 'pie' || currentMode === 'radar' ? 'circle' : 'rounded',
     interactive: true,
   };
 }
@@ -319,6 +322,7 @@ let currentMultiLine = generateMultiLineSeries(currentCount);
 let barChart: BarChart | null = null;
 let lineChart: LineChart | null = null;
 let pieChart: PieChart | null = null;
+let radarChart: RadarChart | null = null;
 
 const renderTimeEl = document.getElementById('render-time-text')!;
 const totalCountEl = document.getElementById('total-count-text')!;
@@ -344,6 +348,10 @@ function destroyActiveChart() {
     pieChart.destroy();
     pieChart = null;
   }
+  if (radarChart) {
+    radarChart.destroy();
+    radarChart = null;
+  }
   wrapperEl.innerHTML = '';
 }
 
@@ -351,16 +359,18 @@ function updateControlsVisibility() {
   const isBar = currentMode === 'bar';
   const isLine = currentMode === 'line';
   const isPie = currentMode === 'pie';
+  const isRadar = currentMode === 'radar';
 
-  document.getElementById('series-mode-control')!.style.display = isPie ? 'none' : '';
-  document.getElementById('data-size-control')!.style.display = isPie ? 'none' : '';
-  document.getElementById('theme-control')!.style.display = isPie ? 'none' : '';
+  document.getElementById('series-mode-control')!.style.display = isPie || isRadar ? 'none' : '';
+  document.getElementById('data-size-control')!.style.display = isPie || isRadar ? 'none' : '';
+  document.getElementById('theme-control')!.style.display = isPie || isRadar ? 'none' : '';
   document.getElementById('line-curve-control')!.style.display = isLine ? '' : 'none';
   document.getElementById('pie-hole-control')!.style.display = isPie ? '' : 'none';
-  document.getElementById('label-pos-control')!.style.display = isPie ? 'none' : '';
+  document.getElementById('radar-shape-control')!.style.display = isRadar ? '' : 'none';
+  document.getElementById('label-pos-control')!.style.display = isPie || isRadar ? 'none' : '';
   document.getElementById('bar-radius-control')!.style.display = isBar ? '' : 'none';
   document.getElementById('bar-ratio-control')!.style.display = isBar ? '' : 'none';
-  document.getElementById('reset-zoom-btn')!.style.display = isPie ? 'none' : '';
+  document.getElementById('reset-zoom-btn')!.style.display = isPie || isRadar ? 'none' : '';
 }
 
 function mountChart() {
@@ -470,7 +480,7 @@ function mountChart() {
       lineChart = new LineChart('#chart-wrapper', options);
     });
     totalCountEl.innerText = isMulti ? `${currentCount} × ${currentMultiLine.series.length}` : `${currentData.length}`;
-  } else {
+  } else if (currentMode === 'pie') {
     const pieData = generatePieData();
     const options: PieChartOptions = {
       data: pieData,
@@ -498,6 +508,38 @@ function mountChart() {
       pieChart = new PieChart('#chart-wrapper', options);
     });
     totalCountEl.innerText = `${pieData.length}`;
+  } else {
+    const xLabels = ['성능', '안정성', '확장성', '보안', 'UX', '비용효율'];
+    const options: RadarChartOptions = {
+      xLabels,
+      series: [
+        { name: '제품 A', data: [92, 85, 88, 76, 94, 80], color: '#6366F1' },
+        { name: '제품 B', data: [74, 90, 72, 92, 78, 88], color: '#22D3EE' },
+        { name: '업계 평균', data: [65, 70, 68, 72, 66, 70], color: '#F59E0B', dash: [5, 4] },
+      ],
+      legend: getLegendConfig(),
+      animation: animConfig,
+      selection: { enabled: true },
+      radar: {
+        shape: currentRadarShape,
+        levels: 5,
+        maxValue: 100,
+        fillOpacity: 0.22,
+        grid: {
+          color: '#334155',
+          alternateFill: true,
+          alternateColor: 'rgba(148, 163, 184, 0.06)',
+        },
+        axisLabels: { color: '#E2E8F0' },
+        tickLabels: { color: '#64748B' },
+      },
+      points: { fill: '#0B0F19' },
+    };
+
+    measureRender(() => {
+      radarChart = new RadarChart('#chart-wrapper', options);
+    });
+    totalCountEl.innerText = `${xLabels.length} × 3`;
   }
 }
 
@@ -682,6 +724,21 @@ easingSelect.addEventListener('change', () => {
     pieChart.update({ animation: animConfig });
     pieChart.replayAnimation();
   }
+  if (radarChart) {
+    radarChart.update({ animation: animConfig });
+    radarChart.replayAnimation();
+  }
+});
+
+// 레이더 격자 형태 셀렉트
+const radarShapeSelect = document.getElementById('radar-shape-select') as HTMLSelectElement;
+radarShapeSelect.addEventListener('change', () => {
+  currentRadarShape = (radarShapeSelect.value as RadarShape) || 'polygon';
+  measureRender(() => {
+    if (radarChart) {
+      radarChart.update({ radar: { shape: currentRadarShape } });
+    }
+  });
 });
 
 // 애니메이션 다시 재생 버튼
@@ -689,6 +746,7 @@ document.getElementById('replay-anim-btn')!.addEventListener('click', () => {
   if (barChart) barChart.replayAnimation();
   if (lineChart) lineChart.replayAnimation();
   if (pieChart) pieChart.replayAnimation();
+  if (radarChart) radarChart.replayAnimation();
 });
 
 // 범례 위치 셀렉트
@@ -700,6 +758,7 @@ legendPosSelect.addEventListener('change', () => {
     if (barChart) barChart.update({ legend: legendCfg });
     if (lineChart) lineChart.update({ legend: legendCfg });
     if (pieChart) pieChart.update({ legend: legendCfg });
+    if (radarChart) radarChart.update({ legend: legendCfg });
   });
 });
 
@@ -719,6 +778,7 @@ copySvgBtn.addEventListener('click', async () => {
   if (barChart) svg = barChart.toSVG(exportOpts);
   else if (lineChart) svg = lineChart.toSVG(exportOpts);
   else if (pieChart) svg = pieChart.toSVG(exportOpts);
+  else if (radarChart) svg = radarChart.toSVG(exportOpts);
 
   if (!svg) return;
 

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
-  "buildId": "1.0.0-1797395404606",
-  "buildTime": 1797395404606,
-  "builtAt": "2026-12-16T04:30:04.606Z",
+  "version": "1.0.1",
+  "buildId": "1.0.1-1798446303962",
+  "buildTime": 1798446303962,
+  "builtAt": "2026-12-28T08:25:03.962Z",
   "githubRepo": "junwoo1519/nanocharts",
   "githubBranch": "main",
   "npmPackage": "@ju9nu7/nanocharts"

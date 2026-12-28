@@ -24,6 +24,24 @@
 
 ---
 
+## [2026-12-28 17:18] 방사형 차트(`RadarChart`) 구현 (Canvas · SVG · Figma 플러그인 · 데모 통합)
+
+- **변경된 파일 목록:**
+  - 생성: `src/series/RadarSeries.ts`, `src/core/RadarChart.ts`
+  - 수정: `src/types/index.ts`, `src/components/EmptyState.ts`, `src/utils/svg.ts`, `src/index.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `index.html`, `demo/main.ts`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`, `README.md`, `ANALYSIS.md`, `AGENTS.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`: `RadarChartOptions`, `RadarStyleOptions`, `RadarSeriesDataset`, `RadarGridOptions`, `RadarAxisLabelOptions`, `RadarTickLabelOptions`, `RadarLabelOptions`, `RadarPointGeometry`, `RadarSeriesGeometry`, `RadarShape`, `RadarCurveType` 타입 및 한국어 JSDoc을 추가함.
+  - `src/series/RadarSeries.ts`: 다각형(`'polygon'`) 및 동심원(`'circle'`) 배경 격자, 방사축선(Spokes), 동심 교차 음영(`alternateFill`), 단계 눈금 라벨, 각도별 스마트 정렬 외곽 축 라벨, 직선(`'linear'`) 및 닫힌 카디널 스플라인(`'smooth'`) 다각형 채우기·외곽선·꼭짓점 포인트·데이터 수치 라벨, 호버 인터랙션 가이드선·강조 링, Figma 호환 순수 벡터 SVG 직렬화(`toSvgElements`)를 구현함.
+  - `src/core/RadarChart.ts`, `src/index.ts`: 단일(`data`) 및 다중(`series` + `xLabels`) 방사형 차트 오케스트레이터 `RadarChart`를 구현함. 3단 `LayerManager`, 중심→외곽 확장 애니메이션, 꼭짓점/각도 기반 히트 테스팅, 단일/통합 툴팁, 범례 토글·호버 디밍, 클릭 선택(`selection`) 및 `setSelected()`/`getSelected()`/`highlight()`/`clearHighlight()`, 빈 상태(`emptyState`: `'radar'` 거미줄 가이드), 반응형 `ResizeObserver`, `toSVG()`, `destroy()`를 전 차트 공통 인터페이스로 통합함.
+  - `src/components/EmptyState.ts`, `src/utils/svg.ts`: `EmptyStateChartKind`에 `'radar'`를 추가해 Canvas 2D 및 SVG에서 6각형 거미줄 빈 상태 가이드를 렌더링하도록 확장함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 차트 종류 탭(3×2 그리드)에 `Radar` 버튼을 추가하고 섹션 04에 Radar 전용 컨트롤(격자 모양, 곡선, 단계 수, 영역 투명도, 외곽선 두께, 최대 기준값, 눈금/포인트/교차 음영 토글), 프리뷰, 코드 내보내기, Dev Mode 코드젠, 저장 상태 복원 및 `buildResponsiveFigmaLayout()` 중앙 `CENTER` 고정 제약을 동기화함.
+  - `index.html`, `demo/main.ts`: 로컬 데모 페이지에 `🕸️ Radar` 모드와 격자 모양 전환 컨트롤을 추가하고, `npm.cmd run build:figma` 및 Node.js 스모크 테스트로 빌드·SVG·엣지 케이스·플러그인 번들을 검증함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/EDGE_CASES.md`, `README.md`, `ANALYSIS.md`, `AGENTS.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
 ## [2026-12-16 13:30] `v1.0.0` 메이저 버전 승격 및 전체 문서·Figma 플러그인 메타데이터 동기화
 
 - **변경된 파일 목록:**

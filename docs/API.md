@@ -41,9 +41,23 @@
 | `area` | `boolean \| AreaStyleOptions` | - | 개별 시리즈 영역 채우기 설정 |
 | `points` | `LinePointStyleOptions` | - | 개별 시리즈 포인트 마커 스타일 |
 
+### 1.4 `RadarSeriesDataset` (다중 방사형 차트)
+
+| 필드 | 타입 | 필수 | 설명 |
+| :--- | :--- | :---: | :--- |
+| `name` | `string` | O | 범례 및 툴팁에 표시될 시리즈 이름 |
+| `data` | `(number \| DataItem)[]` | O | 각 축(지표)별 수치 또는 `DataItem` 배열 (`xLabels`와 인덱스 매핑) |
+| `id` | `string` | - | 시리즈 고유 식별 키 (미지정 시 `name` 또는 `series-${index}`) |
+| `color` | `string` | - | 외곽선 및 채우기 기준 색상 (Hex/RGB/`var(--token)`) |
+| `fillColor` | `string` | - | 영역 채우기 색상 오버라이드 (미지정 시 `color` 사용) |
+| `fillOpacity` | `number` | - | 영역 채우기 불투명도 (`0.0 ~ 1.0`, 미지정 시 `radar.fillOpacity` 계승) |
+| `lineWidth` | `number` | - | 외곽선 두께 (px, 미지정 시 `radar.lineWidth` 계승) |
+| `dash` | `number[]` | - | 외곽선 점선 패턴 배열 (예: `[5, 4]`) |
+| `showPoints` | `boolean` | - | 꼭짓점 포인트 마커 표시 여부 (미지정 시 `points.visible` 계승) |
+
 ---
 
-## 2. 공통 Props (5종 차트 공통)
+## 2. 공통 Props (6종 차트 공통)
 
 모든 차트 생성자는 `new XxxChart(container: string | HTMLElement, options: XxxChartOptions)` 시그니처를 가집니다.
 
@@ -139,6 +153,25 @@
 | `funnel.border` | `{ color?: string; width?: number }` | - | 단계 외곽선 스타일 |
 | `labels` | `FunnelLabelOptions` | `visible: true`, `position: 'inside'`, `offset: 10` | `'inside' \| 'outside' \| 'none'`, `offset` (px), `font`, `color`, `formatter` |
 
+### 3.5 `RadarChartOptions` (`RadarChart`)
+
+| 옵션명 | 타입 | 기본값 | 설명 |
+| :--- | :--- | :--- | :--- |
+| `data` / `series` / `xLabels` | `DataItem[]` / `RadarSeriesDataset[]` / `string[]` | - | 단일 시리즈 또는 다중 시리즈 비교 데이터 + 각 축(지표) 라벨 목록 |
+| `radar.shape` | `'polygon' \| 'circle'` | `'polygon'` | 배경 격자 형태 (`'polygon'`: 동심 다각형 거미줄 / `'circle'`: 동심원) |
+| `radar.curve` | `'linear' \| 'smooth'` | `'linear'` | 다각형 꼭짓점 연결 방식 (`'linear'`: 직선 / `'smooth'`: 닫힌 카디널 스플라인 곡선) |
+| `radar.levels` | `number` | `5` | 동심 격자 단계 수 (`2 ~ 10` 클램핑) |
+| `radar.minValue` / `radar.maxValue` | `number` | `0` / 자동 (`LinearScale.nice`) | 방사형 수치 도메인 최솟값/최댓값 |
+| `radar.startAngle` | `number` | `-90` | 첫 번째 축(인덱스 0)의 시작 각도 (도, degree — `-90` = 12시 방향) |
+| `radar.fillOpacity` | `number` | `0.22` | 다각형 영역 기본 채우기 불투명도 (`0.0 ~ 1.0`) |
+| `radar.lineWidth` | `number` | `2` | 다각형 외곽선 기본 두께 (px) |
+| `radar.colors` | `string[]` | `DEFAULT_PALETTE` | 시리즈별 기본 컬러 팔레트 (Hex/RGB/`var(--token)`) |
+| `radar.grid` | `RadarGridOptions` | `visible: true`, `spokesVisible: true` | `color`, `opacity`, `lineWidth`, `style` (`'solid' \| 'dashed' \| 'dotted'`), `lineDash`, `spokesVisible`, `alternateFill`, `alternateColor` |
+| `radar.axisLabels` | `RadarAxisLabelOptions` | `visible: true`, `offset: 14` | 외곽 축 카테고리 라벨 (`visible`, `font`, `color`, `offset`, `formatter`) |
+| `radar.tickLabels` | `RadarTickLabelOptions` | `visible: true` | 동심 격자 단계 수치 눈금 라벨 (`visible`, `font`, `color`, `formatter`) |
+| `points` | `LinePointStyleOptions` | `visible: true`, `radius: 3.5`, `hoverRadius: 5.5`, `fill: '#FFFFFF'`, `borderWidth: 2` | 꼭짓점 포인트 마커 스타일 |
+| `labels` | `RadarLabelOptions` | `visible: false`, `offset: 8` | 꼭짓점 데이터 수치 라벨 (`visible`, `offset`, `font`, `color`, `formatter`) |
+
 ---
 
 ## 4. 커스텀 렌더러 및 포맷터 시그니처
@@ -150,6 +183,8 @@
 | `PieCenterContentOptions` | `renderCustom` | `(ctx: CanvasRenderingContext2D, center: { cx: number; cy: number; innerRadius: number }) => void` |
 | `PieLabelOptions` | `formatter` | `(item: DataItem, percentage: number) => string` |
 | `FunnelLabelOptions` | `formatter` | `(item: DataItem, stage: FunnelStageGeometry) => string` |
+| `RadarLabelOptions` | `formatter` | `(value: number, item: DataItem, index: number) => string` |
+| `RadarAxisLabelOptions` / `RadarTickLabelOptions` | `formatter` | `(label: string, index: number) => string` / `(value: number) => string` |
 | `AxisOptions` | `formatter` | `(value: string \| number) => string` |
 | `TooltipOptions` | `titleFormatter` | `(title: string, index: number, item?: DataItem) => string` |
 | `TooltipOptions` | `valueFormatter` | `(value: number, item: DataItem, seriesName?: string) => string` |
@@ -167,24 +202,24 @@
 
 | 메서드 | 지원 차트 | 설명 |
 | :--- | :--- | :--- |
-| `update(partialOptions)` | 전체 5종 | 데이터/스타일/범례/여백 동적 갱신 및 리렌더링 |
-| `resize(width, height)` | 전체 5종 | 캔버스 크기 수동 재설정 및 `'resize'` 이벤트 발행 |
-| `render(animate?: boolean)` | 전체 5종 | 전체 레이어 수동 리렌더링 |
-| `replayAnimation()` | 전체 5종 | 등장 애니메이션 처음부터 재실행 |
+| `update(partialOptions)` | 전체 6종 | 데이터/스타일/범례/여백 동적 갱신 및 리렌더링 |
+| `resize(width, height)` | 전체 6종 | 캔버스 크기 수동 재설정 및 `'resize'` 이벤트 발행 |
+| `render(animate?: boolean)` | 전체 6종 | 전체 레이어 수동 리렌더링 |
+| `replayAnimation()` | 전체 6종 | 등장 애니메이션 처음부터 재실행 |
 | `resetZoom()` | `BarChart`, `LineChart` | 줌/팬 뷰포트를 전체 데이터 범위로 초기화 |
-| `getEffectivePadding(w?, h?)` | 전체 5종 | 반응형 및 범례 예약 여백이 합산된 최종 `Padding` 반환 |
-| `toSVG(exportOptions?: SvgExportOptions)` | 전체 5종 | Figma 호환 순수 벡터 SVG XML 문자열 반환 (`width`, `height`, `backgroundColor`, `backgroundRadius`, `includeLegend`, `includeGrid`, `includeAnnotations`) |
-| `on(event, handler)` / `off(event, handler)` | 전체 5종 | 이벤트 구독 (`on`은 구독 해제 함수 반환) 및 해제 |
-| `setSelected(index, seriesKey?)` / `getSelected()` | 전체 5종 | 선택 항목(강조 + 비선택 디밍)을 프로그래매틱하게 설정/해제(`null`) 및 조회 |
-| `highlight(index, options?)` / `clearHighlight()` | 전체 5종 | 특정 인덱스를 `interaction` 레이어(파이/도넛은 팝아웃, 퍼널은 글로우)에 프로그래매틱 하이라이트 (`showTooltip` 기본 `false`, `'hover'` 재발행 안 함 → 다중 차트 동기화 유틸 `syncChartHighlights()` 지원) |
-| `destroy()` | 전체 5종 | `ResizeObserver`, `window` 리스너, rAF, DOM 요소, 이벤트 완전 해제 |
+| `getEffectivePadding(w?, h?)` | 전체 6종 | 반응형 및 범례 예약 여백이 합산된 최종 `Padding` 반환 |
+| `toSVG(exportOptions?: SvgExportOptions)` | 전체 6종 | Figma 호환 순수 벡터 SVG XML 문자열 반환 (`width`, `height`, `backgroundColor`, `backgroundRadius`, `includeLegend`, `includeGrid`, `includeAnnotations`) |
+| `on(event, handler)` / `off(event, handler)` | 전체 6종 | 이벤트 구독 (`on`은 구독 해제 함수 반환) 및 해제 |
+| `setSelected(index, seriesKey?)` / `getSelected()` | 전체 6종 | 선택 항목(강조 + 비선택 디밍)을 프로그래매틱하게 설정/해제(`null`) 및 조회 |
+| `highlight(index, options?)` / `clearHighlight()` | 전체 6종 | 특정 인덱스를 `interaction` 레이어(파이/도넛은 팝아웃, 퍼널은 글로우, 레이더는 가이드선+강조 링)에 프로그래매틱 하이라이트 (`showTooltip` 기본 `false`, `'hover'` 재발행 안 함 → 다중 차트 동기화 유틸 `syncChartHighlights()` 지원) |
+| `destroy()` | 전체 6종 | `ResizeObserver`, `window` 리스너, rAF, DOM 요소, 이벤트 완전 해제 |
 
 ### 5.2 이벤트 맵
 
-| 이벤트명 | `BarChart` | `LineChart` | `PieChart` / `DonutChart` | `FunnelChart` |
-| :--- | :--- | :--- | :--- | :--- |
-| `'hover'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` |
-| `'click'` | `{ item, index, seriesKey?, geometry }` | `{ item, index, seriesKey?, point }` | `{ item, index, slice }` | `{ item, index, stage }` |
-| `'select'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` |
-| `'resize'` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` |
-| `'legendToggle'` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` |
+| 이벤트명 | `BarChart` | `LineChart` | `PieChart` / `DonutChart` | `FunnelChart` | `RadarChart` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `'hover'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` | `{ item, index, axisLabel, seriesKey?, point } \| null` |
+| `'click'` | `{ item, index, seriesKey?, geometry }` | `{ item, index, seriesKey?, point }` | `{ item, index, slice }` | `{ item, index, stage }` | `{ item, index, axisLabel, seriesKey?, point }` |
+| `'select'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` | `{ item, index, axisLabel, seriesKey?, point } \| null` |
+| `'resize'` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` |
+| `'legendToggle'` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` |

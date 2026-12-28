@@ -12,7 +12,7 @@
 - **`Animator` (`src/core/Animator.ts`)**
   - `requestAnimationFrame` 기반 애니메이션 루프와 5종 이징 함수(`linear`, `easeOutCubic`, `easeOutQuart`, `easeOutExpo`, `easeOutBack`) 및 커스텀 이징 함수를 지원합니다.
 - **`EventEmitter` (`src/core/EventEmitter.ts`)**
-  - 제네릭 이벤트 맵(`BarChartEventMap`, `LineChartEventMap`, `PieChartEventMap`, `DonutChartEventMap`, `FunnelChartEventMap`) 기반의 타입 안전 이벤트 버스(`on`, `off`, `emit`, `clear`)를 제공합니다.
+  - 제네릭 이벤트 맵(`BarChartEventMap`, `LineChartEventMap`, `PieChartEventMap`, `DonutChartEventMap`, `FunnelChartEventMap`, `RadarChartEventMap`) 기반의 타입 안전 이벤트 버스(`on`, `off`, `emit`, `clear`)를 제공합니다.
 - **`LinearScale` (`src/scale/LinearScale.ts`)**
   - 연속형 수치 도메인과 픽셀 범위 간 선형 변환(`scale`, `invert`), 1-2-5 배수 기반 `ticks(count)` 및 `nice(count)` 도메인 보정을 구현합니다.
 - **`BandScale` (`src/scale/BandScale.ts`)**
@@ -38,6 +38,8 @@
   - 일정한 평행 픽셀 간격(`sliceGap`), `maxValue`/`trackColor` 잔여 트랙, 극좌표 히트 테스팅, rAF Lerp 기반 `hoverExplode`, 내부/외부 라벨(`offset`, 5종 `format`), 도넛 중앙 요약 텍스트, `toSVG()`를 구현합니다.
 - **`FunnelChart` (`src/core/FunnelChart.ts`) & `FunnelSeries` (`src/series/FunnelSeries.ts`)**
   - `vertical`/`horizontal` 진행 방향, `trapezoid`/`bar` 도형, `gap`/`minSizeRatio`/`neckStyle`, 직전/최초 단계 대비 전환율(`%`), Ray-casting 다각형 히트 테스팅, `toSVG()`를 구현합니다.
+- **`RadarChart` (`src/core/RadarChart.ts`) & `RadarSeries` (`src/series/RadarSeries.ts`)**
+  - 단일/다중 시리즈 비교, `polygon`/`circle` 격자, `linear`/`smooth` 다각형 연결, 교차 음영(`alternateFill`), 축·눈금·데이터 라벨, 각도·거리 히트 테스팅, 클릭 선택(`selection`), 빈 상태(`emptyState`), `toSVG()`를 구현합니다.
 
 ---
 
@@ -46,7 +48,7 @@
 - **`Axis` (`src/components/Axis.ts`)**: Y/X축 눈금·고정 범위(`min`/`max`)·눈금 수(`tickCount`)·축 단위/타이틀(`title`) 및 가로형 바 전용 축 렌더링, 이진 탐색 기반 `truncateText` 말줄임, 최대 24개 샘플링 기반 라벨 겹침 방지 간격 계산.
 - **`Grid` (`src/components/Grid.ts`)**: Y/X 격자선(`solid`/`dashed`/`dotted`, `opacity`, `lineWidth`, `0.5px` 선명도 보정), 줄무늬 배경(`alternateBand`), 플롯 외곽 박스(`border`).
 - **`Annotations` (`src/components/Annotations.ts`)**: 수평/수직 기준선(`lines`) 및 목표 구간 밴드(`bands`) 렌더링, Y축 도메인 자동 확장 및 줌/팬 뷰포트 클램핑.
-- **`EmptyState` (`src/components/EmptyState.ts`)**: 5종 차트 공통 빈 데이터 상태(`emptyState`) 선언적 가이드(`cartesian`/`circular`/`funnel`) 및 중앙 안내 문구 렌더링.
+- **`EmptyState` (`src/components/EmptyState.ts`)**: 6종 차트 공통 빈 데이터 상태(`emptyState`) 선언적 가이드(`cartesian`/`circular`/`funnel`/`radar`) 및 중앙 안내 문구 렌더링.
 - **`Tooltip` (`src/components/Tooltip.ts`)**: 단일(`show`) 및 다중 시리즈 통합(`showMulti`) 부동형 DOM 툴팁, `dark`/`light` 테마·`unstyled`·토큰 스타일·꼬리표(`arrow`)·배치(`placement`)·헤드리스(`render`)·인터랙티브(`interactive`), XSS 방어(`escapeHtml`), 컨테이너 좌우 클램핑 및 상하 자동 반전.
 - **`Legend` (`src/components/Legend.ts`)**: 12방향 앵커 배치(`parseLegendAnchor`), 4종 마커(`circle`/`rounded`/`square`/`line`), 클릭 데이터 토글 및 양방향 호버 하이라이트 연동.
 

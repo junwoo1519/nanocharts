@@ -344,7 +344,10 @@ function computePaddingForCodegen(state: any): { top: number; right: number; bot
   const isCompact = (state.exportW || 640) < 420;
   const hasLegend = legendPos !== 'none';
   const isPieOrFunnel =
-    state.chartType === 'donut' || state.chartType === 'pie' || state.chartType === 'funnel';
+    state.chartType === 'donut' ||
+    state.chartType === 'pie' ||
+    state.chartType === 'funnel' ||
+    state.chartType === 'radar';
 
   const isHorizontalBar = state.chartType === 'bar' && state.barOrientation === 'horizontal';
   let top = Math.max(16, basePad + (hasLegend && legendPos.startsWith('top') ? 22 : 6));
@@ -417,6 +420,16 @@ function generateDevModeCodeBlocks(
     funnelGap: 4,
     funnelGapToken: 'gap/gap-1',
     funnelLabelPos: 'inside',
+    radarShape: 'polygon',
+    radarCurve: 'linear',
+    radarLevels: 5,
+    radarFillOpacity: 0.22,
+    radarLineWidth: 2,
+    radarMaxValue: 0,
+    radarShowTicks: true,
+    radarShowPoints: true,
+    radarAlternateFill: false,
+    radarLabelPos: 'outside',
     paddingToken: 'padding/p-6',
     paddingPx: 24,
     gapToken: 'gap/gap-2',
@@ -676,6 +689,27 @@ function generateDevModeCodeBlocks(
     );
     optionsLines.push(
       `  labels: {\n    visible: ${state.showLabels && funnelLabelPos !== 'none'},\n    position: '${funnelLabelPos}',\n    offset: ${labelOffsetVal},\n    color: '${funnelLabelPos === 'inside' ? insideLabelToken : strongTextToken}',\n  },`
+    );
+    optionsLines.push(legendCode);
+  } else if (state.chartType === 'radar') {
+    className = 'RadarChart';
+    const radarLabelPos = state.radarLabelPos || 'outside';
+    const radarMax = state.radarMaxValue && state.radarMaxValue > 0 ? state.radarMaxValue : undefined;
+    if (isMulti) {
+      optionsLines.push(`  xLabels: ${JSON.stringify(xLabels)},`);
+      optionsLines.push(`  series: [\n${seriesCode}\n  ],`);
+    } else {
+      optionsLines.push(`  data: [\n${dataCode}\n  ],`);
+    }
+    const maxValLine = radarMax ? `\n    maxValue: ${radarMax},` : '';
+    optionsLines.push(
+      `  radar: {\n    shape: '${state.radarShape || 'polygon'}',\n    curve: '${state.radarCurve || 'linear'}',\n    levels: ${state.radarLevels || 5},${maxValLine}\n    fillOpacity: ${state.radarFillOpacity ?? 0.22},\n    lineWidth: ${state.radarLineWidth ?? 2},\n    colors: ${JSON.stringify(cssTokens)},\n    grid: {\n      visible: true,\n      color: '${gridToken}',\n      alternateFill: ${Boolean(state.radarAlternateFill)},\n      alternateColor: '${bandToken}',\n    },\n    axisLabels: { visible: true, color: '${strongTextToken}' },\n    tickLabels: { visible: ${state.radarShowTicks !== false}, color: '${labelToken}' },\n  },`
+    );
+    optionsLines.push(
+      `  points: {\n    visible: ${state.radarShowPoints !== false},\n    fill: '${bgToken}',\n  },`
+    );
+    optionsLines.push(
+      `  labels: {\n    visible: ${state.showLabels && radarLabelPos !== 'none'},\n    offset: ${labelOffsetVal},\n    color: '${strongTextToken}',\n  },`
     );
     optionsLines.push(legendCode);
   } else {
@@ -2215,16 +2249,18 @@ function buildResponsiveFigmaLayout(
     }
   }
 
-  // 2. Plot Area 서브 프레임 (파이/도넛은 정원 유지를 위해 CENTER, 바/라인/퍼널은 STRETCH)
+  // 2. Plot Area 서브 프레임 (파이/도넛/레이더는 정원·정다각형 유지를 위해 CENTER, 바/라인/퍼널은 STRETCH)
   if (plotGroupNodes.length > 0) {
-    const isCircularChart = chartType === 'pie' || chartType === 'donut';
+    const isCircularChart = chartType === 'pie' || chartType === 'donut' || chartType === 'radar';
     const plotFrame = figma.createFrame();
     plotFrame.name =
       chartType === 'donut'
         ? 'Donut Plot Area'
         : chartType === 'pie'
           ? 'Pie Plot Area'
-          : 'Plot Area';
+          : chartType === 'radar'
+            ? 'Radar Plot Area'
+            : 'Plot Area';
     plotFrame.fills = [];
     plotFrame.clipsContent = false;
     plotFrame.resizeWithoutConstraints(plotW, plotH);

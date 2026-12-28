@@ -2,7 +2,7 @@ import type { EmptyStateOptions, Padding } from '../types';
 import { drawRoundedRect } from '../utils/canvas';
 import { resolveColor } from '../utils/tokens';
 
-export type EmptyStateChartKind = 'cartesian' | 'circular' | 'funnel';
+export type EmptyStateChartKind = 'cartesian' | 'circular' | 'funnel' | 'radar';
 
 export interface NormalizedEmptyStateOptions {
   enabled: boolean;
@@ -144,6 +144,33 @@ export class EmptyState {
           const bx = centerX - bw / 2;
           const by = startY + i * (barH + gap);
           drawRoundedRect(ctx, bx, by, bw, barH, 6);
+          ctx.stroke();
+        }
+      } else if (chartKind === 'radar') {
+        const radius = Math.max(24, Math.min(plotW, plotH) * 0.36);
+        const sides = 6;
+        ctx.globalAlpha = 0.45;
+        ctx.setLineDash([4, 4]);
+        for (let lv = 1; lv <= 3; lv++) {
+          const r = (radius * lv) / 3;
+          ctx.beginPath();
+          for (let i = 0; i < sides; i++) {
+            const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+            const px = centerX + Math.cos(angle) * r;
+            const py = centerY + Math.sin(angle) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.32;
+        for (let i = 0; i < sides; i++) {
+          const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+          ctx.beginPath();
+          ctx.moveTo(centerX, centerY);
+          ctx.lineTo(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
           ctx.stroke();
         }
       }

@@ -1561,5 +1561,242 @@ export interface FunnelChartOptions {
   emptyState?: boolean | string | EmptyStateOptions;
 }
 
+// ==========================================
+// 🕸️ Radar (Spider / Web) Chart Types
+// ==========================================
+
+/**
+ * 방사형(Radar) 차트 배경 격자 형태
+ * - `'polygon'`: 꼭짓점 수에 맞춘 동심 다각형 거미줄 (기본값)
+ * - `'circle'`: 동심원 형태 격자
+ */
+export type RadarShape = 'polygon' | 'circle';
+
+/**
+ * 방사형(Radar) 차트 다각형 연결 보간 방식
+ * - `'linear'`: 꼭짓점을 직선으로 연결하는 정다각형 형태 (기본값)
+ * - `'smooth'`: 닫힌 카디널 스플라인(Catmull-Rom) 부드러운 곡선 형태
+ */
+export type RadarCurveType = 'linear' | 'smooth';
+
+/**
+ * 계산된 단일 방사형 데이터 포인트(꼭짓점)의 기하 정보
+ */
+export interface RadarPointGeometry {
+  /** 꼭짓점의 캔버스 X 좌표 (px) */
+  x: number;
+  /** 꼭짓점의 캔버스 Y 좌표 (px) */
+  y: number;
+  /** 해당 축의 라디안 각도 */
+  angle: number;
+  /** 중심으로부터의 거리 (px) */
+  radius: number;
+  /** 수치값 */
+  value: number;
+  /** 축(카테고리) 인덱스 (0부터 시작) */
+  axisIndex: number;
+  /** 축(카테고리) 라벨 문자열 */
+  axisLabel: string;
+  /** 원본 데이터 아이템 */
+  item: DataItem;
+  /** 소속 시리즈 고유 식별 키 */
+  seriesKey: string;
+  /** 소속 시리즈 이름 */
+  seriesName: string;
+  /** 소속 시리즈 색상 */
+  color: string;
+}
+
+/**
+ * 계산된 단일 방사형 시리즈 다각형의 기하 정보
+ */
+export interface RadarSeriesGeometry {
+  /** 시리즈 고유 식별 키 */
+  key: string;
+  /** 시리즈 표시 이름 */
+  name: string;
+  /** 선 및 포인트 기준 색상 (해석 완료된 색상 문자열) */
+  color: string;
+  /** 영역 채우기 색상 (해석 완료된 색상 문자열) */
+  fillColor: string;
+  /** 영역 채우기 불투명도 (0.0 ~ 1.0) */
+  fillOpacity: number;
+  /** 외곽선 두께 (px) */
+  lineWidth: number;
+  /** 외곽선 점선 배열 */
+  dash?: number[];
+  /** 꼭짓점 포인트 마커 표시 여부 */
+  showPoints: boolean;
+  /** 축별 계산된 꼭짓점 좌표 배열 */
+  points: RadarPointGeometry[];
+}
+
+/**
+ * 다중 방사형 차트(Multi-Radar)용 개별 시리즈 데이터셋 인터페이스
+ *
+ * @example
+ * ```ts
+ * const series: RadarSeriesDataset[] = [
+ *   { name: '제품 A', data: [90, 75, 85, 70, 95, 80], color: 'var(--primary)' },
+ *   { name: '제품 B', data: [72, 88, 70, 92, 78, 86], color: 'var(--teal)' }
+ * ];
+ * ```
+ */
+export interface RadarSeriesDataset {
+  /** 시리즈 고유 식별 키 (미지정 시 `name` 사용) */
+  id?: string;
+  /** 범례 및 툴팁에 표시될 시리즈 이름 */
+  name: string;
+  /** 각 축(지표)별 수치 배열 (`number[]` 또는 `DataItem[]`) */
+  data: (number | DataItem)[];
+  /** 외곽선 및 채우기 기준 색상 (Hex/RGB/`var(--token)`) */
+  color?: string;
+  /** 영역 채우기 색상 오버라이드 (미지정 시 `color` 사용) */
+  fillColor?: string;
+  /** 영역 채우기 불투명도 (0.0 ~ 1.0, 미지정 시 `radar.fillOpacity` 계승) */
+  fillOpacity?: number;
+  /** 외곽선 두께 (px, 미지정 시 `radar.lineWidth` 계승) */
+  lineWidth?: number;
+  /** 외곽선 점선 패턴 배열 (예: `[5, 4]`) */
+  dash?: number[];
+  /** 꼭짓점 포인트 마커 표시 여부 (미지정 시 `points.visible` 계승) */
+  showPoints?: boolean;
+}
+
+/**
+ * 방사형 차트 배경 거미줄 격자(Grid) 옵션
+ */
+export interface RadarGridOptions {
+  /** 배경 격자선 표시 여부 (기본값: `true`) */
+  visible?: boolean;
+  /** 격자선 및 방사축선 색상 (Hex/RGB/`var(--token)`, 기본값: `'var(--outline)'`) */
+  color?: string;
+  /** 격자선 불투명도 (0.0 ~ 1.0, 기본값: `1.0`) */
+  opacity?: number;
+  /** 격자선 두께 (px, 기본값: `1`) */
+  lineWidth?: number;
+  /** 격자선 패턴 프리셋 (`'solid' | 'dashed' | 'dotted'`, 기본값: `'solid'`) */
+  style?: GridStrokePattern;
+  /** 커스텀 점선 간격 배열 (예: `[4, 4]`, 지정 시 `style`보다 우선) */
+  lineDash?: number[];
+  /** 중심에서 각 꼭짓점으로 뻗는 방사축선(Spokes) 표시 여부 (기본값: `true`) */
+  spokesVisible?: boolean;
+  /** 동심 링 간 교차 음영 채우기 여부 (기본값: `false`) */
+  alternateFill?: boolean;
+  /** 교차 음영 채우기 색상 (기본값: `'rgba(148, 163, 184, 0.06)'`) */
+  alternateColor?: string;
+}
+
+/**
+ * 방사형 차트 각 축(꼭짓점) 외곽 카테고리 라벨 옵션
+ */
+export interface RadarAxisLabelOptions {
+  /** 축 라벨 표시 여부 (기본값: `true`) */
+  visible?: boolean;
+  /** CSS 폰트 문자열 (미지정 시 차트 전역 `font` 계승) */
+  font?: string;
+  /** 라벨 글자 색상 (Hex/RGB/`var(--token)`, 기본값: `'var(--on-surface-mid)'`) */
+  color?: string;
+  /** 최외곽 반지름으로부터 라벨까지의 거리 오프셋 (px, 기본값: `14`) */
+  offset?: number;
+  /** 축 라벨 텍스트 커스텀 포맷터 */
+  formatter?: (label: string, index: number) => string;
+}
+
+/**
+ * 방사형 차트 동심 격자 단계 수치 눈금 라벨 옵션
+ */
+export interface RadarTickLabelOptions {
+  /** 단계 수치 눈금 표시 여부 (기본값: `true`) */
+  visible?: boolean;
+  /** CSS 폰트 문자열 */
+  font?: string;
+  /** 눈금 글자 색상 (Hex/RGB/`var(--token)`, 기본값: `'var(--on-surface-low)'`) */
+  color?: string;
+  /** 눈금 수치 커스텀 포맷터 */
+  formatter?: (value: number) => string;
+}
+
+/**
+ * 방사형(Radar) 차트 도형 및 격자 스타일 옵션
+ */
+export interface RadarStyleOptions {
+  /** 배경 격자 형태 (`'polygon'`: 다각형(기본값) | `'circle'`: 동심원) */
+  shape?: RadarShape;
+  /** 동심 격자 단계 수 (`2 ~ 10`, 기본값: `5`) */
+  levels?: number;
+  /** 최소 기준값 (기본값: `0`) */
+  minValue?: number;
+  /** 최대 기준값 (미지정 시 데이터 최댓값을 `LinearScale`의 깔끔한 상한으로 자동 계산) */
+  maxValue?: number;
+  /** 첫 번째 축(인덱스 0)의 시작 각도(도, degree, 기본값: `-90` = 12시 방향) */
+  startAngle?: number;
+  /** 다각형 영역 채우기 기본 불투명도 (0.0 ~ 1.0, 기본값: `0.22`) */
+  fillOpacity?: number;
+  /** 다각형 외곽선 기본 두께 (px, 기본값: `2`) */
+  lineWidth?: number;
+  /** 다각형 꼭짓점 연결 방식 (`'linear'`: 직선(기본값) | `'smooth'`: 부드러운 닫힌 곡선) */
+  curve?: RadarCurveType;
+  /** 시리즈별 기본 컬러 팔레트 (Hex/RGB/`var(--token)`) */
+  colors?: string[];
+  /** 배경 거미줄 격자선 옵션 */
+  grid?: RadarGridOptions;
+  /** 각 꼭짓점 외곽 카테고리 라벨 옵션 */
+  axisLabels?: RadarAxisLabelOptions;
+  /** 동심 격자 단계 수치 눈금 라벨 옵션 */
+  tickLabels?: RadarTickLabelOptions;
+}
+
+/**
+ * 방사형 차트 꼭짓점 데이터 수치 라벨 옵션
+ */
+export interface RadarLabelOptions {
+  /** 꼭짓점 데이터 수치 라벨 표시 여부 (기본값: `false`) */
+  visible?: boolean;
+  /** 꼭짓점으로부터 바깥쪽 간격 오프셋 (px, 기본값: `8`) */
+  offset?: number;
+  /** CSS 폰트 문자열 */
+  font?: string;
+  /** 라벨 글자 색상 (고정 색상 또는 동적 콜백) */
+  color?: string | ((item: DataItem, index: number, seriesKey?: string) => string);
+  /** 수치 텍스트 포맷터 */
+  formatter?: (value: number, item: DataItem, index: number) => string;
+}
+
+/**
+ * RadarChart (방사형/거미줄 차트) 전체 초기화 옵션
+ */
+export interface RadarChartOptions {
+  /** 단일 시리즈 데이터 배열 (`series`를 사용할 경우 생략 가능) */
+  data?: DataItem[];
+  /** 다중 시리즈 비교 데이터셋 배열 */
+  series?: RadarSeriesDataset[];
+  /** 다중 시리즈에서 숫자 배열(`number[]`)을 사용할 때 지정할 각 축(지표) 라벨 목록 */
+  xLabels?: string[];
+  /** 차트 내부 여백 설정 */
+  padding?: Partial<Padding>;
+  /** 차트 전역 폰트(패밀리, 크기, 두께) 설정 */
+  font?: ChartFontOptions;
+  /** 반응형 레이아웃 및 자동 여백/비율 설정 (기본값: `true`) */
+  responsive?: boolean | ResponsiveOptions;
+  /** 방사형 격자 및 다각형 스타일 옵션 */
+  radar?: RadarStyleOptions;
+  /** 꼭짓점 포인트 마커 스타일 옵션 */
+  points?: LinePointStyleOptions;
+  /** 꼭짓점 데이터 수치 라벨 옵션 */
+  labels?: RadarLabelOptions;
+  /** 툴팁 옵션 */
+  tooltip?: TooltipOptions;
+  /** 범례(Legend) 표시 및 시리즈 토글 옵션 */
+  legend?: boolean | LegendOptions;
+  /** 렌더링 애니메이션 옵션 (`false` 전달 시 즉시 렌더링, 기본값: 활성화) */
+  animation?: boolean | AnimationOptions;
+  /** 클릭 선택 및 비선택 항목 디밍 옵션 (`true` 또는 상세 설정 객체) */
+  selection?: boolean | SelectionOptions;
+  /** 빈 데이터 상태 선언적 렌더링 옵션 (`true`, 안내 문구 문자열, 또는 상세 설정 객체) */
+  emptyState?: boolean | string | EmptyStateOptions;
+}
+
+
 
 

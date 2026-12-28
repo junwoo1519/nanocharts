@@ -1,4 +1,4 @@
-const NANOCHARTS_BUILD_META = {"version":"1.0.0","buildId":"1.0.0-1797395404606","buildTime":1797395404606,"builtAt":"2026-12-16T04:30:04.606Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
+const NANOCHARTS_BUILD_META = {"version":"1.0.1","buildId":"1.0.1-1798446303962","buildTime":1798446303962,"builtAt":"2026-12-28T08:25:03.962Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
 /**
  * @fileoverview NanoCharts Figma Plugin Sandbox Controller (code.ts)
  *
@@ -304,7 +304,10 @@ function computePaddingForCodegen(state) {
     const legendPos = String(state.legendPos || 'top-right');
     const isCompact = (state.exportW || 640) < 420;
     const hasLegend = legendPos !== 'none';
-    const isPieOrFunnel = state.chartType === 'donut' || state.chartType === 'pie' || state.chartType === 'funnel';
+    const isPieOrFunnel = state.chartType === 'donut' ||
+        state.chartType === 'pie' ||
+        state.chartType === 'funnel' ||
+        state.chartType === 'radar';
     const isHorizontalBar = state.chartType === 'bar' && state.barOrientation === 'horizontal';
     let top = Math.max(16, basePad + (hasLegend && legendPos.startsWith('top') ? 22 : 6));
     let right = Math.max(16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : isHorizontalBar ? 20 : 0));
@@ -320,10 +323,10 @@ function computePaddingForCodegen(state) {
  * Dev Mode Codegen용 코드 블록(React+Tailwind / Vanilla TS / Options)을 생성합니다.
  */
 function generateDevModeCodeBlocks(rawState, chartNode, language) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
     const liveW = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.width) || rawState.exportW || 640);
     const liveH = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.height) || rawState.exportH || 400);
-    const state = Object.assign(Object.assign({ chartType: 'bar', barOrientation: 'vertical', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, selectionEnabled: false, selectedIndex: '', selectionDimOpacity: 0.28, emptyStateEnabled: false, emptyStateText: '표시할 데이터가 없습니다', emptyStateSubtext: '필터 조건을 변경해 보세요', emptyStateShowGrid: true, emptyStatePreview: true, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
+    const state = Object.assign(Object.assign({ chartType: 'bar', barOrientation: 'vertical', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, selectionEnabled: false, selectedIndex: '', selectionDimOpacity: 0.28, emptyStateEnabled: false, emptyStateText: '표시할 데이터가 없습니다', emptyStateSubtext: '필터 조건을 변경해 보세요', emptyStateShowGrid: true, emptyStatePreview: true, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', radarShape: 'polygon', radarCurve: 'linear', radarLevels: 5, radarFillOpacity: 0.22, radarLineWidth: 2, radarMaxValue: 0, radarShowTicks: true, radarShowPoints: true, radarAlternateFill: false, radarLabelPos: 'outside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
     const { xLabels, singleData, multiSeries } = parseSavedDataForCodegen(state);
     const tokenList = state.theme === 'custom' && state.customTokens
         ? String(state.customTokens)
@@ -511,17 +514,34 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         optionsLines.push(`  labels: {\n    visible: ${state.showLabels && funnelLabelPos !== 'none'},\n    position: '${funnelLabelPos}',\n    offset: ${labelOffsetVal},\n    color: '${funnelLabelPos === 'inside' ? insideLabelToken : strongTextToken}',\n  },`);
         optionsLines.push(legendCode);
     }
+    else if (state.chartType === 'radar') {
+        className = 'RadarChart';
+        const radarLabelPos = state.radarLabelPos || 'outside';
+        const radarMax = state.radarMaxValue && state.radarMaxValue > 0 ? state.radarMaxValue : undefined;
+        if (isMulti) {
+            optionsLines.push(`  xLabels: ${JSON.stringify(xLabels)},`);
+            optionsLines.push(`  series: [\n${seriesCode}\n  ],`);
+        }
+        else {
+            optionsLines.push(`  data: [\n${dataCode}\n  ],`);
+        }
+        const maxValLine = radarMax ? `\n    maxValue: ${radarMax},` : '';
+        optionsLines.push(`  radar: {\n    shape: '${state.radarShape || 'polygon'}',\n    curve: '${state.radarCurve || 'linear'}',\n    levels: ${state.radarLevels || 5},${maxValLine}\n    fillOpacity: ${(_f = state.radarFillOpacity) !== null && _f !== void 0 ? _f : 0.22},\n    lineWidth: ${(_g = state.radarLineWidth) !== null && _g !== void 0 ? _g : 2},\n    colors: ${JSON.stringify(cssTokens)},\n    grid: {\n      visible: true,\n      color: '${gridToken}',\n      alternateFill: ${Boolean(state.radarAlternateFill)},\n      alternateColor: '${bandToken}',\n    },\n    axisLabels: { visible: true, color: '${strongTextToken}' },\n    tickLabels: { visible: ${state.radarShowTicks !== false}, color: '${labelToken}' },\n  },`);
+        optionsLines.push(`  points: {\n    visible: ${state.radarShowPoints !== false},\n    fill: '${bgToken}',\n  },`);
+        optionsLines.push(`  labels: {\n    visible: ${state.showLabels && radarLabelPos !== 'none'},\n    offset: ${labelOffsetVal},\n    color: '${strongTextToken}',\n  },`);
+        optionsLines.push(legendCode);
+    }
     else {
-        const isDonut = state.chartType === 'donut' || (state.chartType === 'pie' && ((_f = state.holeRatio) !== null && _f !== void 0 ? _f : 0) > 0);
+        const isDonut = state.chartType === 'donut' || (state.chartType === 'pie' && ((_h = state.holeRatio) !== null && _h !== void 0 ? _h : 0) > 0);
         className = isDonut ? 'DonutChart' : 'PieChart';
         const isPxGap = (state.pieGapMode || 'px') === 'px';
         const defaultGapPx = isDonut ? 3 : 0;
         const defaultPadDeg = isDonut ? 1.5 : 0;
-        const sliceGapVal = (_g = state.pieSliceGap) !== null && _g !== void 0 ? _g : defaultGapPx;
-        const padRad = Number(((((_h = state.piePadDeg) !== null && _h !== void 0 ? _h : defaultPadDeg) * Math.PI) / 180).toFixed(4));
+        const sliceGapVal = (_j = state.pieSliceGap) !== null && _j !== void 0 ? _j : defaultGapPx;
+        const padRad = Number(((((_k = state.piePadDeg) !== null && _k !== void 0 ? _k : defaultPadDeg) * Math.PI) / 180).toFixed(4));
         const gapCodeLine = isPxGap
             ? `    sliceGap: ${sliceGapVal},`
-            : `    padAngle: ${padRad}, // ${(_j = state.piePadDeg) !== null && _j !== void 0 ? _j : defaultPadDeg}°`;
+            : `    padAngle: ${padRad}, // ${(_l = state.piePadDeg) !== null && _l !== void 0 ? _l : defaultPadDeg}°`;
         const maxVal = state.pieMaxValue && state.pieMaxValue > 0 ? state.pieMaxValue : undefined;
         const resolvedTrackToken = state.pieTrackToken && state.pieTrackToken !== 'auto'
             ? state.pieTrackToken
@@ -1832,16 +1852,18 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
             // 빈 그룹 자동 제거됨
         }
     }
-    // 2. Plot Area 서브 프레임 (파이/도넛은 정원 유지를 위해 CENTER, 바/라인/퍼널은 STRETCH)
+    // 2. Plot Area 서브 프레임 (파이/도넛/레이더는 정원·정다각형 유지를 위해 CENTER, 바/라인/퍼널은 STRETCH)
     if (plotGroupNodes.length > 0) {
-        const isCircularChart = chartType === 'pie' || chartType === 'donut';
+        const isCircularChart = chartType === 'pie' || chartType === 'donut' || chartType === 'radar';
         const plotFrame = figma.createFrame();
         plotFrame.name =
             chartType === 'donut'
                 ? 'Donut Plot Area'
                 : chartType === 'pie'
                     ? 'Pie Plot Area'
-                    : 'Plot Area';
+                    : chartType === 'radar'
+                        ? 'Radar Plot Area'
+                        : 'Plot Area';
         plotFrame.fills = [];
         plotFrame.clipsContent = false;
         plotFrame.resizeWithoutConstraints(plotW, plotH);

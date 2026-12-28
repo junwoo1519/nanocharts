@@ -54,6 +54,7 @@ src/
 │   ├── PieChart.ts         # PieChart 오케스트레이터 (순수 파이/도넛 호환, 트랙, 극좌표 히트, Lerp 팝아웃, toSVG)
 │   ├── DonutChart.ts       # DonutChart 오케스트레이터 (PieChart 상속, 기본 innerRadiusRatio: 0.6, donut 옵션)
 │   ├── FunnelChart.ts      # FunnelChart 오케스트레이터 (vertical/horizontal, trapezoid/bar, 전환율, toSVG)
+│   ├── RadarChart.ts       # RadarChart 오케스트레이터 (단일/다중 방사형, polygon/circle, linear/smooth, toSVG)
 │   ├── Animator.ts         # rAF 애니메이션 엔진 및 5종 이징 함수
 │   ├── LayerManager.ts     # 3단 Canvas(Background, Series, Interaction) 및 DPR 보정
 │   └── EventEmitter.ts     # 제네릭 타입 안전 이벤트 버스
@@ -65,7 +66,8 @@ src/
 │   ├── BarSeries.ts        # 바 렌더링, 뷰포트 컬링, 라벨, SVG 직렬화
 │   ├── LineSeries.ts       # 라인/영역 렌더링, LTTB 다운샘플링, HSL 그라데이션, SVG 직렬화
 │   ├── PieSeries.ts        # 파이/도넛 아크 연산, DEFAULT_PALETTE, 리더라인/중앙 텍스트, SVG 직렬화
-│   └── FunnelSeries.ts     # 퍼널 도형 연산, Ray-casting 히트 테스팅, 전환율 라벨, SVG 직렬화
+│   ├── FunnelSeries.ts     # 퍼널 도형 연산, Ray-casting 히트 테스팅, 전환율 라벨, SVG 직렬화
+│   └── RadarSeries.ts      # 방사형 거미줄 격자, 다각형/곡선 렌더링, 축·눈금·수치 라벨, SVG 직렬화
 ├── components/
 │   ├── Axis.ts             # X/Y축 눈금선, 단위/타이틀, 고정 범위(min/max) 및 라벨 렌더링 (이진 탐색 말줄임)
 │   ├── Grid.ts             # X/Y 격자선, 줄무늬 배경, 플롯 외곽 박스

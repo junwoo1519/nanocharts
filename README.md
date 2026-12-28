@@ -25,6 +25,7 @@
 | `PieChart` | `src/core/PieChart.ts` | 순수 파이(및 `innerRadiusRatio` 도넛 호환), 평행 픽셀 간격(`sliceGap`), 목표 최대값 배경 트랙(`maxValue`/`trackColor`), 극좌표 히트 테스팅, Lerp 호버 팝아웃(`hoverExplode`), 내부/외부 라벨 및 5종 포맷, `toSVG()` |
 | `DonutChart` | `src/core/DonutChart.ts` | 도넛 전용 차트 클래스(기본 `innerRadiusRatio: 0.6`), `donut` 스타일 옵션, 평행 픽셀 간격(`sliceGap`), 도넛 중앙 요약 텍스트(`center`), 내부/외부 라벨 및 5종 포맷, `toSVG()` |
 | `FunnelChart` | `src/core/FunnelChart.ts` | 상하(`vertical`)/좌우(`horizontal`) 방향, 사다리꼴(`trapezoid`)/바(`bar`) 형태, 단계 간격(`gap`), 직전/최초 단계 대비 전환율(`%`) 자동 표시, Ray-casting 히트 테스팅, `toSVG()` |
+| `RadarChart` | `src/core/RadarChart.ts` | 단일/다중 시리즈 비교, 다각형(`polygon`)/동심원(`circle`) 격자, 직선(`linear`)/곡선(`smooth`) 연결, 교차 음영(`alternateFill`), 축·눈금·수치 라벨, 각도·거리 히트 테스팅, 클릭 선택(`selection`), 빈 상태(`emptyState`), `toSVG()` |
 
 ---
 
@@ -155,7 +156,30 @@ const funnel = new FunnelChart('#funnel-chart', {
 });
 ```
 
-### 5. Figma 호환 SVG 벡터 추출 (`toSVG`)
+### 5. RadarChart (방사형 / 거미줄 차트)
+
+```typescript
+import { RadarChart } from '@ju9nu7/nanocharts';
+
+const radar = new RadarChart('#radar-chart', {
+  xLabels: ['성능', '안정성', '확장성', '보안', 'UX', '비용효율'],
+  series: [
+    { name: '제품 A', data: [92, 85, 88, 76, 94, 80], color: 'var(--primary)' },
+    { name: '제품 B', data: [74, 90, 72, 92, 78, 88], color: 'var(--teal)' },
+  ],
+  radar: {
+    shape: 'polygon', // 'polygon' | 'circle'
+    curve: 'linear',  // 'linear' | 'smooth'
+    levels: 5,
+    maxValue: 100,
+    fillOpacity: 0.22,
+    grid: { alternateFill: true },
+  },
+  legend: { visible: true, position: 'bottom-center' },
+});
+```
+
+### 6. Figma 호환 SVG 벡터 추출 (`toSVG`)
 
 ```typescript
 const svgString = bar.toSVG({
