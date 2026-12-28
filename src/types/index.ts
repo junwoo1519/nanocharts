@@ -1797,6 +1797,137 @@ export interface RadarChartOptions {
   emptyState?: boolean | string | EmptyStateOptions;
 }
 
+// ==========================================
+// 🔀 Unified / Mixed Chart Types (Bar + Line + Area + Dual Y-Axis)
+// ==========================================
+
+/**
+ * 통합 직교 좌표계 차트(`Chart`)의 개별 시리즈 타입
+ * - `'bar'`: 막대 시리즈 (Grouped / Stacked 지원)
+ * - `'line'`: 선(Line) 시리즈
+ * - `'area'`: 영역 채우기(Area) 포함 선 시리즈
+ */
+export type ChartSeriesType = 'bar' | 'line' | 'area';
+
+/**
+ * 통합 직교 좌표계 차트(`Chart`)용 개별 시리즈 데이터셋 인터페이스
+ * - 바, 라인, 영역 시리즈를 하나의 `series` 배열에서 자유롭게 조합하고
+ *   `yAxisIndex: 0 | 1`로 좌측/우측 듀얼 Y축에 바인딩할 수 있습니다.
+ *
+ * @example
+ * ```ts
+ * const series: ChartSeriesDataset[] = [
+ *   { type: 'bar', name: '매출(억원)', data: [120, 155, 190, 225], color: 'var(--primary)', yAxisIndex: 0 },
+ *   { type: 'line', name: '성장률(%)', data: [12, 18, 24, 31], color: 'var(--amber)', yAxisIndex: 1 },
+ * ];
+ * ```
+ */
+export interface ChartSeriesDataset {
+  /** 시리즈 렌더링 타입 (`'bar' | 'line' | 'area'`, 기본값: `'bar'`) */
+  type?: ChartSeriesType;
+  /** 시리즈 고유 식별 키 (미지정 시 `name` 사용) */
+  id?: string;
+  /** 범례 및 통합 툴팁에 표시될 시리즈 이름 */
+  name: string;
+  /** X축 슬롯별 수치 배열 (`number[]` 또는 `DataItem[]`) */
+  data: (number | DataItem)[];
+  /**
+   * 바인딩할 Y축 인덱스 (`0`: 좌측 `yAxis`(기본값), `1`: 우측 `rightYAxis`)
+   */
+  yAxisIndex?: 0 | 1;
+  /** 시리즈 채우기/선 색상 (단색, 그라데이션, 또는 바 조건부 콜백) */
+  color?: ColorAccessor;
+  /** `type: 'bar'` 전용 외곽 테두리 스타일 */
+  border?: BarBorderStyle | ((item: DataItem, index: number) => BarBorderStyle | undefined);
+  /** `type: 'line' | 'area'` 전용 선 두께 (px) */
+  width?: number;
+  /** `type: 'line' | 'area'` 전용 선 보간 형태 (`'linear' | 'smooth' | 'step'`) */
+  curve?: LineCurveType;
+  /** `type: 'line' | 'area'` 전용 점선 패턴 배열 (예: `[6, 4]`) */
+  dash?: number[];
+  /** `type: 'line' | 'area'` 전용 영역 채우기 설정 (`'area'` 타입은 기본 활성화, `'line'`은 기본 비활성화) */
+  area?: boolean | AreaStyleOptions;
+  /** `type: 'line' | 'area'` 전용 포인트 마커 스타일 */
+  points?: LinePointStyleOptions;
+  /**
+   * 이 시리즈에만 적용할 개별 데이터 라벨 설정 (`false`로 특정 시리즈만 숨기거나,
+   * 위치·색상·폰트·오프셋·포맷터를 독립적으로 오버라이드 가능)
+   */
+  labels?: boolean | DataLabelOptions;
+  /**
+   * 이 시리즈의 데이터 라벨에 적용할 개별 폰트 설정 (`labels.font` 미지정 시 자동 적용)
+   */
+  font?: ChartFontOptions;
+}
+
+/**
+ * 통합 직교 좌표계 차트(`Chart`) 전체 초기화 옵션
+ * - Bar + Line, Stacked Bar + Line, Area + Line, Dual-Axis Line + Line 등
+ *   실무 혼합 차트를 하나의 API로 구성합니다.
+ */
+export interface ChartOptions {
+  /** 혼합 시리즈 데이터셋 배열 (`type: 'bar' | 'line' | 'area'`) */
+  series: ChartSeriesDataset[];
+  /** 숫자 배열(`number[]`)을 사용할 때 지정할 X축 카테고리 라벨 목록 */
+  xLabels?: string[];
+  /** 차트 내부 여백 설정 */
+  padding?: Partial<Padding>;
+  /** 차트 전역 폰트(패밀리, 크기, 두께) 설정 */
+  font?: ChartFontOptions;
+  /** 반응형 레이아웃 및 자동 여백/비율 설정 (기본값: `true`) */
+  responsive?: boolean | ResponsiveOptions;
+  /** 바(`type: 'bar'`) 시리즈 공통 스타일 옵션 */
+  bar?: BarStyleOptions;
+  /** 라인(`type: 'line' | 'area'`) 시리즈 공통 선 스타일 옵션 */
+  line?: LineStyleOptions;
+  /** 영역(`type: 'area'`) 시리즈 공통 채우기 스타일 옵션 */
+  area?: AreaStyleOptions;
+  /** 라인/영역 포인트 마커 공통 옵션 */
+  points?: LinePointStyleOptions;
+  /** 전체 시리즈 기본 데이터 수치 라벨 옵션 (하위 `barLabels` / `lineLabels` / `series[].labels`로 덮어쓰기 가능) */
+  labels?: DataLabelOptions;
+  /** 바(`type: 'bar'`) 시리즈 전용 데이터 라벨 옵션 (`labels`보다 우선) */
+  barLabels?: boolean | DataLabelOptions;
+  /** 라인/영역(`type: 'line' | 'area'`) 시리즈 전용 데이터 라벨 옵션 (`labels`보다 우선) */
+  lineLabels?: boolean | DataLabelOptions;
+  /** 바(`type: 'bar'`) 시리즈 라벨 전용 폰트 설정 (전역 `font`보다 우선) */
+  barFont?: ChartFontOptions;
+  /** 라인/영역(`type: 'line' | 'area'`) 시리즈 라벨 전용 폰트 설정 (전역 `font`보다 우선) */
+  lineFont?: ChartFontOptions;
+  /** 호버 크로스헤어(십자 가이드선) 옵션 */
+  crosshair?: CrosshairOptions;
+  /** 배경 격자선 옵션 */
+  grid?: GridOptions;
+  /** 기준선 · 목표 구간 어노테이션 옵션 (좌측 Y축 및 X축 기준) */
+  annotations?: AnnotationOptions;
+  /** X축 옵션 */
+  xAxis?: AxisOptions;
+  /** 좌측 기본 Y축 옵션 (`yAxisIndex: 0`) */
+  yAxis?: AxisOptions;
+  /** 우측 보조 Y축 옵션 (`yAxisIndex: 1` 시리즈 존재 시 또는 `visible: true`일 때 자동 표시) */
+  rightYAxis?: AxisOptions;
+  /** 툴팁 옵션 */
+  tooltip?: TooltipOptions;
+  /** 범례(Legend) 표시 및 시리즈 토글 옵션 */
+  legend?: boolean | LegendOptions;
+  /** 렌더링 애니메이션 옵션 */
+  animation?: boolean | AnimationOptions;
+  /** 클릭 선택 및 비선택 항목 디밍 옵션 */
+  selection?: boolean | SelectionOptions;
+  /** 빈 데이터 상태 선언적 렌더링 옵션 */
+  emptyState?: boolean | string | EmptyStateOptions;
+  /** 마우스 휠 줌 옵션 */
+  zoom?: {
+    enabled?: boolean;
+    minPoints?: number;
+  };
+  /** 마우스 드래그 좌우 스크롤(팬) 옵션 */
+  pan?: {
+    enabled?: boolean;
+  };
+}
+
+
 
 
 

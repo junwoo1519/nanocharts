@@ -1,3 +1,5 @@
+export { Chart } from './core/MixedChart';
+export type { ChartEventMap } from './core/MixedChart';
 export { BarChart } from './core/Chart';
 export type { BarChartEventMap } from './core/Chart';
 export { PieChart } from './core/PieChart';

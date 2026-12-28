@@ -24,6 +24,40 @@
 
 ---
 
+## [2026-12-28 17:52] 혼합 차트(`Chart`) 타입별·시리즈별 개별 라벨(`barLabels`/`lineLabels`/`series[].labels`) 및 개별 폰트(`barFont`/`lineFont`/`series[].font`) 커스터마이징 구현
+
+- **변경된 파일 목록:**
+  - 수정: `src/types/index.ts`, `src/series/BarSeries.ts`, `src/core/MixedChart.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `demo/main.ts`, `docs/API.md`, `README.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`: `ChartOptions`에 `barLabels`, `lineLabels`, `barFont`, `lineFont` 옵션을, `ChartSeriesDataset`에 개별 `labels?: boolean | DataLabelOptions`, `font?: ChartFontOptions` 옵션을 추가함.
+  - `src/series/BarSeries.ts`: `NormalizedBarSeries.labels` 및 `BarGeometry.seriesLabels`와 `resolveLabelOptions()` 병합 헬퍼를 도입하여 Canvas 2D(`renderMulti`/`drawDataLabel`) 및 SVG(`toSvgElements`) 모두에서 바 시리즈별 개별 라벨(표시 여부, 위치, 오프셋, 폰트, 색상, 포맷터)을 독립 렌더링하도록 확장함.
+  - `src/core/MixedChart.ts`: `resolveTypeLabelOptions()` 계층 병합(전역 `font`/`labels` → 타입별 `barFont`/`barLabels` 또는 `lineFont`/`lineLabels` → 개별 `series[].font`/`series[].labels`)을 적용해 Bar·Line·Area가 각기 다른 라벨 위치·폰트·색상·포맷터로 렌더링되도록 구현하고 `update()` 동적 갱신을 연동함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 섹션 04 Mixed 컨트롤에 `Bar 개별 라벨 · 폰트`(표시, 위치, 간격, 크기, 굵기)와 `Line · Area 개별 라벨 · 폰트`(표시, 위치, 간격, 크기, 굵기, 시리즈 색상 매칭) UI를 분리 추가하고, 프리뷰·코드 내보내기·Dev Mode 코드젠·저장 상태 복원을 모두 동기화함.
+  - `demo/main.ts`, `docs/API.md`, `README.md`: 개별 라벨/폰트 사용 예제를 반영하고 `npm.cmd run build:figma` 및 스모크 테스트로 검증함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `README.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
+## [2026-12-28 17:40] 통합 혼합 차트(`Chart`: Bar·Line·Area 조합 + 좌/우 듀얼 Y축) 구현 및 `v1.0.1` 문서 동기화
+
+- **변경된 파일 목록:**
+  - 생성: `src/core/MixedChart.ts`
+  - 수정: `src/types/index.ts`, `src/components/Axis.ts`, `src/utils/svg.ts`, `src/index.ts`, `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`, `index.html`, `demo/main.ts`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/EDGE_CASES.md`, `README.md`, `ANALYSIS.md`, `AGENTS.md`, `GEMINI.md`, `docs/WORK_LOG.md`
+  - 재빌드: `dist/*`, `figma-plugin/dist/ui.html`, `figma-plugin/dist/code.js`, `figma-plugin/dist/version.json`
+- **주요 변경 내용 및 이유:**
+  - `src/types/index.ts`: `ChartSeriesType` (`'bar' | 'line' | 'area'`), `ChartSeriesDataset` (`type`, `yAxisIndex: 0 | 1` 포함), `ChartOptions` (`rightYAxis` 포함) 타입을 추가함.
+  - `src/components/Axis.ts`, `src/utils/svg.ts`: 우측 보조 Y축 Canvas 2D 렌더러 `Axis.renderRightYAxis()` 및 순수 벡터 SVG 직렬화 유틸 `buildSvgRightYAxisGroup()` (`<g id="Right Y-Axis">`)을 구현함.
+  - `src/core/MixedChart.ts`, `src/index.ts`: Bar + Line, Stacked Bar + Line, Grouped Bar + Line, Area + Line, Dual-Axis Line + Line을 단일 `series` 배열로 구성하는 통합 직교 좌표계 차트 `Chart` 및 `ChartEventMap`을 구현·내보내기함. 좌/우 듀얼 Y축 자동 스케일링 및 반응형 우측 여백 확보, `bar` → `area` → `line` 레이어 합성 렌더링, 바 하이라이트·크로스헤어·포인트 글로우 동시 인터랙션, 통합 툴팁, 범례 토글·호버, 클릭 선택(`selection`), 빈 상태(`emptyState`), 휠 줌·드래그 팬 및 `toSVG()`를 통합 지원함.
+  - `figma-plugin/src/ui.template.html`, `figma-plugin/src/code.ts`: 차트 종류 탭에 `Mixed`를 추가하고 섹션 04에 조합 프리셋(`bar-line`, `stacked-bar-line`, `area-line`, `dual-line`), 라인 곡선, 우측 Y축 활성화·타이틀·접미사 컨트롤을 추가함. 프리뷰, 코드 내보내기(`Chart`), Dev Mode 코드젠, 상태 복원 및 `buildResponsiveFigmaLayout()`의 `Right Y-Axis` 우측 고정(`MAX`/`STRETCH`) 리사이즈 제약을 동기화함.
+  - `index.html`, `demo/main.ts`: 로컬 데모에 `🔀 Mixed (Bar+Line)` 모드를 추가하고 `npm.cmd run build:figma` 및 Node.js 스모크 테스트로 빌드·SVG·플러그인 번들을 검증함.
+  - `package.json` 버전(`1.0.1`)에 맞춰 전체 스펙·루트 문서의 버전 표기를 `v1.0.1`로 일괄 동기화함.
+- **관련 스펙 문서(`docs/`) 동기화 여부:** 동기화 완료 (`docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/EDGE_CASES.md`, `README.md`, `ANALYSIS.md`, `AGENTS.md`, `GEMINI.md`)
+- **다음 세션 주의사항:** 없음
+
+---
+
 ## [2026-12-28 17:18] 방사형 차트(`RadarChart`) 구현 (Canvas · SVG · Figma 플러그인 · 데모 통합)
 
 - **변경된 파일 목록:**

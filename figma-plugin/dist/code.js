@@ -1,4 +1,4 @@
-const NANOCHARTS_BUILD_META = {"version":"1.0.1","buildId":"1.0.1-1798446303962","buildTime":1798446303962,"builtAt":"2026-12-28T08:25:03.962Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
+const NANOCHARTS_BUILD_META = {"version":"1.0.2","buildId":"1.0.2-1798448026164","buildTime":1798448026164,"builtAt":"2026-12-28T08:53:46.164Z","githubRepo":"junwoo1519/nanocharts","githubBranch":"main","npmPackage":"@ju9nu7/nanocharts"};
 /**
  * @fileoverview NanoCharts Figma Plugin Sandbox Controller (code.ts)
  *
@@ -309,8 +309,9 @@ function computePaddingForCodegen(state) {
         state.chartType === 'funnel' ||
         state.chartType === 'radar';
     const isHorizontalBar = state.chartType === 'bar' && state.barOrientation === 'horizontal';
+    const isMixedDual = state.chartType === 'mixed' && state.mixedDualAxis !== false;
     let top = Math.max(16, basePad + (hasLegend && legendPos.startsWith('top') ? 22 : 6));
-    let right = Math.max(16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : isHorizontalBar ? 20 : 0));
+    let right = Math.max(isMixedDual ? 42 : 16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : isMixedDual ? 22 : isHorizontalBar ? 20 : 0));
     let bottom = Math.max(isPieOrFunnel ? 18 : 34, basePad + (hasLegend && legendPos.startsWith('bottom') ? 28 : isPieOrFunnel ? 0 : 12));
     let left = Math.max(isPieOrFunnel ? 16 : isHorizontalBar ? 56 : isCompact ? 34 : 44, basePad + (hasLegend && legendPos.startsWith('left') ? 88 : isPieOrFunnel ? 0 : isHorizontalBar ? 32 : 18));
     if (isCompact) {
@@ -323,10 +324,10 @@ function computePaddingForCodegen(state) {
  * Dev Mode Codegen용 코드 블록(React+Tailwind / Vanilla TS / Options)을 생성합니다.
  */
 function generateDevModeCodeBlocks(rawState, chartNode, language) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r;
     const liveW = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.width) || rawState.exportW || 640);
     const liveH = Math.round((chartNode === null || chartNode === void 0 ? void 0 : chartNode.height) || rawState.exportH || 400);
-    const state = Object.assign(Object.assign({ chartType: 'bar', barOrientation: 'vertical', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, selectionEnabled: false, selectedIndex: '', selectionDimOpacity: 0.28, emptyStateEnabled: false, emptyStateText: '표시할 데이터가 없습니다', emptyStateSubtext: '필터 조건을 변경해 보세요', emptyStateShowGrid: true, emptyStatePreview: true, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', radarShape: 'polygon', radarCurve: 'linear', radarLevels: 5, radarFillOpacity: 0.22, radarLineWidth: 2, radarMaxValue: 0, radarShowTicks: true, radarShowPoints: true, radarAlternateFill: false, radarLabelPos: 'outside', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
+    const state = Object.assign(Object.assign({ chartType: 'bar', barOrientation: 'vertical', seriesMode: 'grouped', theme: 'weseed-categorical', surfaceMode: 'light', radius: 6, radiusToken: 'rounded-md', widthRatio: 0.65, curve: 'smooth', areaTopOpacity: 0.45, areaSatDelta: 0, areaLightDelta: 0, holeRatio: 0.6, pieGapMode: 'px', pieSliceGap: 3, piePadDeg: 1.5, pieMaxValue: 0, pieTrackToken: 'auto', barLabelPos: 'auto', lineLabelPos: 'top-outside', pieLabelPos: 'outside', pieLabelFormat: 'label-percent', labelOffset: 8, tooltipEnabled: true, tooltipTheme: 'dark', tooltipPlacement: 'auto', tooltipOffset: 12, tooltipArrow: false, selectionEnabled: false, selectedIndex: '', selectionDimOpacity: 0.28, emptyStateEnabled: false, emptyStateText: '표시할 데이터가 없습니다', emptyStateSubtext: '필터 조건을 변경해 보세요', emptyStateShowGrid: true, emptyStatePreview: true, funnelDirection: 'vertical', funnelShape: 'trapezoid', funnelGap: 4, funnelGapToken: 'gap/gap-1', funnelLabelPos: 'inside', radarShape: 'polygon', radarCurve: 'linear', radarLevels: 5, radarFillOpacity: 0.22, radarLineWidth: 2, radarMaxValue: 0, radarShowTicks: true, radarShowPoints: true, radarAlternateFill: false, radarLabelPos: 'outside', mixedPreset: 'bar-line', mixedCurve: 'smooth', mixedDualAxis: true, mixedRightTitle: '(%)', mixedRightSuffix: '%', mixedBarShowLabels: true, mixedBarLabelPos: 'inside-center', mixedBarLabelOffset: 6, mixedBarFontSize: 11, mixedBarFontWeight: '600', mixedLineShowLabels: true, mixedLineLabelPos: 'top-outside', mixedLineLabelOffset: 10, mixedLineFontSize: 12, mixedLineFontWeight: '700', mixedLineLabelColor: 'series', paddingToken: 'padding/p-6', paddingPx: 24, gapToken: 'gap/gap-2', gapPx: 8, legendPos: 'top-right', fontFamilyPreset: 'Pretendard, Inter, sans-serif', customFontFamily: '', fontSize: 11, fontWeight: '500', gridStyle: 'dashed', gridWidth: 1, gridY: true, gridX: false, gridBorder: false, gridBand: false, refLineEnabled: false, refLineAxis: 'y', refLineValue: '180', refLineLabel: '목표 180', refLineStyle: 'dashed', refLineColor: 'red/-', refBandEnabled: false, refBandFrom: 100, refBandTo: 180, refBandLabel: '목표 구간', refBandColor: 'green/-', yAxisMin: '', yAxisMax: '', yAxisTickCount: 5, yAxisTitle: '', xAxisTitle: '', showLabels: true, includeBg: true }, rawState), { exportW: liveW, exportH: liveH });
     const { xLabels, singleData, multiSeries } = parseSavedDataForCodegen(state);
     const tokenList = state.theme === 'custom' && state.customTokens
         ? String(state.customTokens)
@@ -506,6 +507,68 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
         optionsLines.push(buildXAxisCodeForCodegen());
         optionsLines.push(buildYAxisCodeForCodegen(false));
     }
+    else if (state.chartType === 'mixed') {
+        className = 'Chart';
+        const preset = state.mixedPreset || 'bar-line';
+        const useDual = state.mixedDualAxis !== false && multiSeries.length >= 2;
+        const rightSuffix = String(state.mixedRightSuffix || '').trim();
+        const rightTitle = String(state.mixedRightTitle || '').trim();
+        const mixedBarPos = state.mixedBarLabelPos || 'inside-center';
+        const mixedLinePos = state.mixedLineLabelPos || 'top-outside';
+        const mixedBarShow = state.showLabels && state.mixedBarShowLabels !== false;
+        const mixedLineShow = state.showLabels && state.mixedLineShowLabels !== false;
+        const isInsideMixedBar = mixedBarPos === 'inside-top' || mixedBarPos === 'inside-center' || mixedBarPos === 'inside-bottom';
+        const mixedSeriesCode = multiSeries
+            .map((s, idx) => {
+            const isLast = idx === multiSeries.length - 1;
+            const sType = preset === 'dual-line'
+                ? 'line'
+                : preset === 'area-line'
+                    ? idx === 0
+                        ? 'area'
+                        : 'line'
+                    : multiSeries.length > 1 && isLast
+                        ? 'line'
+                        : 'bar';
+            const tok = cssTokens[idx % cssTokens.length];
+            const figmaVar = safeTokens[idx % safeTokens.length];
+            const yIdx = useDual && isLast ? 1 : 0;
+            const seriesLabelParts = [];
+            if (sType !== 'bar') {
+                if (state.mixedLineLabelColor !== 'text')
+                    seriesLabelParts.push(`color: '${tok}'`);
+                if (yIdx === 1 && rightSuffix) {
+                    seriesLabelParts.push(`formatter: (v) => \`\${v.toLocaleString()}${rightSuffix}\``);
+                }
+            }
+            const seriesLabelLine = seriesLabelParts.length > 0 ? `\n      labels: { ${seriesLabelParts.join(', ')} },` : '';
+            return `    {\n      type: '${sType}',\n      name: ${JSON.stringify(s.name)},\n      data: ${JSON.stringify(s.data)},\n      color: '${tok}', // ${figmaVar}\n      yAxisIndex: ${yIdx},${seriesLabelLine}\n    },`;
+        })
+            .join('\n');
+        optionsLines.push(`  xLabels: ${JSON.stringify(xLabels)},`);
+        optionsLines.push(`  series: [\n${mixedSeriesCode}\n  ],`);
+        optionsLines.push(`  barFont: { family: ${JSON.stringify(fontFamily)}, size: ${(_f = state.mixedBarFontSize) !== null && _f !== void 0 ? _f : 11}, weight: '${state.mixedBarFontWeight || '600'}' },`);
+        optionsLines.push(`  lineFont: { family: ${JSON.stringify(fontFamily)}, size: ${(_g = state.mixedLineFontSize) !== null && _g !== void 0 ? _g : 12}, weight: '${state.mixedLineFontWeight || '700'}' },`);
+        optionsLines.push(`  bar: {\n    mode: '${preset === 'stacked-bar-line' ? 'stacked' : 'grouped'}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${(_h = state.gapPx) !== null && _h !== void 0 ? _h : 0},\n    borderRadius: [${state.radius}, ${state.radius}, 0, 0],\n  },`);
+        optionsLines.push(`  line: {\n    width: 2.5,\n    curve: '${state.mixedCurve || 'smooth'}',\n  },`);
+        optionsLines.push(`  points: { fill: '${bgToken}' },`);
+        optionsLines.push(legendCode);
+        optionsLines.push(`  barLabels: {\n    visible: ${mixedBarShow},\n    position: '${mixedBarPos}',\n    color: '${isInsideMixedBar ? insideLabelToken : strongTextToken}',\n    offset: ${(_j = state.mixedBarLabelOffset) !== null && _j !== void 0 ? _j : 6},\n  },`);
+        optionsLines.push(`  lineLabels: {\n    visible: ${mixedLineShow},\n    position: '${mixedLinePos}',\n    color: '${strongTextToken}',\n    offset: ${(_k = state.mixedLineLabelOffset) !== null && _k !== void 0 ? _k : 10},\n  },`);
+        optionsLines.push(gridCode);
+        if (annotationsCode)
+            optionsLines.push(annotationsCode);
+        optionsLines.push(buildXAxisCodeForCodegen());
+        optionsLines.push(buildYAxisCodeForCodegen(false));
+        if (useDual) {
+            const rightProps = [`visible: true`, `labelColor: '${labelToken}'`];
+            if (rightTitle)
+                rightProps.push(`title: ${JSON.stringify(rightTitle)}`);
+            if (rightSuffix)
+                rightProps.push(`formatter: (v) => \`\${v}${rightSuffix}\``);
+            optionsLines.push(`  rightYAxis: { ${rightProps.join(', ')} },`);
+        }
+    }
     else if (state.chartType === 'funnel') {
         className = 'FunnelChart';
         const funnelLabelPos = state.funnelLabelPos || 'inside';
@@ -526,22 +589,22 @@ function generateDevModeCodeBlocks(rawState, chartNode, language) {
             optionsLines.push(`  data: [\n${dataCode}\n  ],`);
         }
         const maxValLine = radarMax ? `\n    maxValue: ${radarMax},` : '';
-        optionsLines.push(`  radar: {\n    shape: '${state.radarShape || 'polygon'}',\n    curve: '${state.radarCurve || 'linear'}',\n    levels: ${state.radarLevels || 5},${maxValLine}\n    fillOpacity: ${(_f = state.radarFillOpacity) !== null && _f !== void 0 ? _f : 0.22},\n    lineWidth: ${(_g = state.radarLineWidth) !== null && _g !== void 0 ? _g : 2},\n    colors: ${JSON.stringify(cssTokens)},\n    grid: {\n      visible: true,\n      color: '${gridToken}',\n      alternateFill: ${Boolean(state.radarAlternateFill)},\n      alternateColor: '${bandToken}',\n    },\n    axisLabels: { visible: true, color: '${strongTextToken}' },\n    tickLabels: { visible: ${state.radarShowTicks !== false}, color: '${labelToken}' },\n  },`);
+        optionsLines.push(`  radar: {\n    shape: '${state.radarShape || 'polygon'}',\n    curve: '${state.radarCurve || 'linear'}',\n    levels: ${state.radarLevels || 5},${maxValLine}\n    fillOpacity: ${(_l = state.radarFillOpacity) !== null && _l !== void 0 ? _l : 0.22},\n    lineWidth: ${(_m = state.radarLineWidth) !== null && _m !== void 0 ? _m : 2},\n    colors: ${JSON.stringify(cssTokens)},\n    grid: {\n      visible: true,\n      color: '${gridToken}',\n      alternateFill: ${Boolean(state.radarAlternateFill)},\n      alternateColor: '${bandToken}',\n    },\n    axisLabels: { visible: true, color: '${strongTextToken}' },\n    tickLabels: { visible: ${state.radarShowTicks !== false}, color: '${labelToken}' },\n  },`);
         optionsLines.push(`  points: {\n    visible: ${state.radarShowPoints !== false},\n    fill: '${bgToken}',\n  },`);
         optionsLines.push(`  labels: {\n    visible: ${state.showLabels && radarLabelPos !== 'none'},\n    offset: ${labelOffsetVal},\n    color: '${strongTextToken}',\n  },`);
         optionsLines.push(legendCode);
     }
     else {
-        const isDonut = state.chartType === 'donut' || (state.chartType === 'pie' && ((_h = state.holeRatio) !== null && _h !== void 0 ? _h : 0) > 0);
+        const isDonut = state.chartType === 'donut' || (state.chartType === 'pie' && ((_o = state.holeRatio) !== null && _o !== void 0 ? _o : 0) > 0);
         className = isDonut ? 'DonutChart' : 'PieChart';
         const isPxGap = (state.pieGapMode || 'px') === 'px';
         const defaultGapPx = isDonut ? 3 : 0;
         const defaultPadDeg = isDonut ? 1.5 : 0;
-        const sliceGapVal = (_j = state.pieSliceGap) !== null && _j !== void 0 ? _j : defaultGapPx;
-        const padRad = Number(((((_k = state.piePadDeg) !== null && _k !== void 0 ? _k : defaultPadDeg) * Math.PI) / 180).toFixed(4));
+        const sliceGapVal = (_p = state.pieSliceGap) !== null && _p !== void 0 ? _p : defaultGapPx;
+        const padRad = Number(((((_q = state.piePadDeg) !== null && _q !== void 0 ? _q : defaultPadDeg) * Math.PI) / 180).toFixed(4));
         const gapCodeLine = isPxGap
             ? `    sliceGap: ${sliceGapVal},`
-            : `    padAngle: ${padRad}, // ${(_l = state.piePadDeg) !== null && _l !== void 0 ? _l : defaultPadDeg}°`;
+            : `    padAngle: ${padRad}, // ${(_r = state.piePadDeg) !== null && _r !== void 0 ? _r : defaultPadDeg}°`;
         const maxVal = state.pieMaxValue && state.pieMaxValue > 0 ? state.pieMaxValue : undefined;
         const resolvedTrackToken = state.pieTrackToken && state.pieTrackToken !== 'auto'
             ? state.pieTrackToken
@@ -1785,6 +1848,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
     const topChildren = [...rootFrame.children];
     const plotGroupNodes = [];
     let yAxisGroup = null;
+    let rightYAxisGroup = null;
     let xAxisGroup = null;
     let legendGroup = null;
     for (const child of topChildren) {
@@ -1799,6 +1863,9 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
         }
         else if (name === 'Y-Axis') {
             yAxisGroup = child;
+        }
+        else if (name === 'Right Y-Axis') {
+            rightYAxisGroup = child;
         }
         else if (name === 'X-Axis') {
             xAxisGroup = child;
@@ -1852,6 +1919,49 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
             // 빈 그룹 자동 제거됨
         }
     }
+    // 1-2. Right Y-Axis 서브 프레임 (우측 고정, 상하 플롯 영역과 1:1 스트레치)
+    if (rightYAxisGroup) {
+        const rightYFrame = figma.createFrame();
+        rightYFrame.name = 'Right Y-Axis';
+        rightYFrame.fills = [];
+        rightYFrame.clipsContent = false;
+        const rightFrameW = Math.max(10, plotRight);
+        rightYFrame.resizeWithoutConstraints(rightFrameW, plotH);
+        rightYFrame.x = Math.max(0, W - rightFrameW);
+        rightYFrame.y = plotTop;
+        rootFrame.appendChild(rightYFrame);
+        rightYFrame.constraints = { horizontal: 'MAX', vertical: 'STRETCH' };
+        const leaves = collectLeafNodes(rightYAxisGroup);
+        for (const leaf of leaves) {
+            const localX = leaf.x - rightYFrame.x;
+            const localY = leaf.y - plotTop;
+            if (leaf.type === 'TEXT') {
+                if (leaf.name === 'Right Y-Axis Title') {
+                    appendPinnedNode(rightYFrame, leaf, localX, localY, 'MAX', 'MIN', 'MAX', 'MAX');
+                }
+                else {
+                    appendPinnedNode(rightYFrame, leaf, localX, localY, 'MIN', 'SCALE', 'MIN', 'CENTER');
+                }
+            }
+            else {
+                rightYFrame.appendChild(leaf);
+                leaf.x = localX;
+                leaf.y = localY;
+                try {
+                    leaf.constraints = { horizontal: 'MIN', vertical: 'STRETCH' };
+                }
+                catch (_d) {
+                    // 무시
+                }
+            }
+        }
+        try {
+            rightYAxisGroup.remove();
+        }
+        catch (_e) {
+            // 빈 그룹 자동 제거됨
+        }
+    }
     // 2. Plot Area 서브 프레임 (파이/도넛/레이더는 정원·정다각형 유지를 위해 CENTER, 바/라인/퍼널은 STRETCH)
     if (plotGroupNodes.length > 0) {
         const isCircularChart = chartType === 'pie' || chartType === 'donut' || chartType === 'radar';
@@ -1883,7 +1993,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                     try {
                         leaf.constraints = { horizontal: 'CENTER', vertical: 'CENTER' };
                     }
-                    catch (_d) {
+                    catch (_f) {
                         // 무시
                     }
                 }
@@ -1891,7 +2001,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                     if (grp.parent)
                         grp.remove();
                 }
-                catch (_e) {
+                catch (_g) {
                     // 무시
                 }
             }
@@ -1944,7 +2054,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                                 leaf.constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
                             }
                         }
-                        catch (_f) {
+                        catch (_h) {
                             // 무시
                         }
                     }
@@ -1953,7 +2063,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                     if (grp.parent)
                         grp.remove();
                 }
-                catch (_g) {
+                catch (_j) {
                     // 무시
                 }
             }
@@ -1989,7 +2099,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
                 try {
                     leaf.constraints = { horizontal: 'STRETCH', vertical: 'MIN' };
                 }
-                catch (_h) {
+                catch (_k) {
                     // 무시
                 }
             }
@@ -1998,7 +2108,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
             if (xAxisGroup.parent)
                 xAxisGroup.remove();
         }
-        catch (_j) {
+        catch (_l) {
             // 무시
         }
     }
@@ -2037,7 +2147,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
             try {
                 leaf.constraints = { horizontal: 'MIN', vertical: 'MIN' };
             }
-            catch (_k) {
+            catch (_m) {
                 // 무시
             }
         }
@@ -2045,7 +2155,7 @@ function buildResponsiveFigmaLayout(rootFrame, chartType = 'bar', padding, legen
             if (legendGroup.parent)
                 legendGroup.remove();
         }
-        catch (_l) {
+        catch (_o) {
             // 무시
         }
     }

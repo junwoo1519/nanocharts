@@ -1,6 +1,6 @@
 # API 명세서 (`docs/API.md`)
 
-> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.0`)의 실제 소스 코드(`src/types/index.ts`, `src/core/`, `src/series/`, `src/components/`)를 기준으로 공통 Props, 차트별 고유 옵션, 입력 데이터 포맷, 커스텀 렌더러 시그니처, 인스턴스 메서드 및 이벤트 맵을 정리합니다.
+> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.1`)의 실제 소스 코드(`src/types/index.ts`, `src/core/`, `src/series/`, `src/components/`)를 기준으로 공통 Props, 차트별 고유 옵션, 입력 데이터 포맷, 커스텀 렌더러 시그니처, 인스턴스 메서드 및 이벤트 맵을 정리합니다.
 
 ---
 
@@ -55,9 +55,24 @@
 | `dash` | `number[]` | - | 외곽선 점선 패턴 배열 (예: `[5, 4]`) |
 | `showPoints` | `boolean` | - | 꼭짓점 포인트 마커 표시 여부 (미지정 시 `points.visible` 계승) |
 
+### 1.5 `ChartSeriesDataset` (통합 혼합 차트 `Chart`)
+
+| 필드 | 타입 | 필수 | 설명 |
+| :--- | :--- | :---: | :--- |
+| `type` | `'bar' \| 'line' \| 'area'` | - | 시리즈 렌더링 타입 (기본값: `'bar'`) |
+| `name` | `string` | O | 범례 및 통합 툴팁에 표시될 시리즈 이름 |
+| `data` | `(number \| DataItem)[]` | O | X축 슬롯별 수치 또는 `DataItem` 배열 (`xLabels`와 인덱스 매핑) |
+| `yAxisIndex` | `0 \| 1` | - | 바인딩할 Y축 (`0`: 좌측 `yAxis`(기본값), `1`: 우측 `rightYAxis`) |
+| `id` | `string` | - | 시리즈 고유 식별 키 |
+| `color` | `ColorAccessor` | - | 바 채우기 또는 라인/영역 색상 (단색, 그라데이션, 바 조건부 콜백) |
+| `border` | `BarBorderStyle \| Callback` | - | `type: 'bar'` 전용 외곽선 스타일 |
+| `width` / `curve` / `dash` / `area` / `points` | `LineSeriesDataset`과 동일 | - | `type: 'line' \| 'area'` 전용 스타일 오버라이드 (`'area'`는 영역 채우기 기본 ON) |
+| `labels` | `boolean \| DataLabelOptions` | - | 이 시리즈에만 적용할 개별 라벨 설정 (`false`로 단독 숨김 또는 위치·색상·폰트·오프셋·포맷터 개별 지정) |
+| `font` | `ChartFontOptions` | - | 이 시리즈 데이터 라벨 전용 폰트 (`{ family?, size?, weight? }`) |
+
 ---
 
-## 2. 공통 Props (6종 차트 공통)
+## 2. 공통 Props (7종 차트 공통)
 
 모든 차트 생성자는 `new XxxChart(container: string | HTMLElement, options: XxxChartOptions)` 시그니처를 가집니다.
 
@@ -172,6 +187,19 @@
 | `points` | `LinePointStyleOptions` | `visible: true`, `radius: 3.5`, `hoverRadius: 5.5`, `fill: '#FFFFFF'`, `borderWidth: 2` | 꼭짓점 포인트 마커 스타일 |
 | `labels` | `RadarLabelOptions` | `visible: false`, `offset: 8` | 꼭짓점 데이터 수치 라벨 (`visible`, `offset`, `font`, `color`, `formatter`) |
 
+### 3.6 `ChartOptions` (`Chart` — 통합 혼합 차트)
+
+| 옵션명 | 타입 | 기본값 | 설명 |
+| :--- | :--- | :--- | :--- |
+| `series` | `ChartSeriesDataset[]` | (필수) | `type: 'bar' \| 'line' \| 'area'` 및 `yAxisIndex: 0 \| 1` 혼합 시리즈 배열 |
+| `xLabels` | `string[]` | - | 숫자 배열 사용 시 X축 카테고리 라벨 목록 |
+| `bar` | `BarStyleOptions` | `mode: 'grouped'`, `widthRatio: 0.65` | `type: 'bar'` 시리즈 공통 스타일 (`grouped` / `stacked` / `percent` 지원) |
+| `line` / `area` / `points` / `crosshair` | `LineChartOptions`와 동일 | `line.width: 2.5`, `area.visible: false` | `type: 'line' \| 'area'` 시리즈 공통 스타일 (`type: 'area'`는 영역 채우기 자동 활성) |
+| `barLabels` / `lineLabels` | `boolean \| DataLabelOptions` | 공통 `labels` 계승 | 바(`bar`) 및 라인/영역(`line`/`area`) 타입별 독립 데이터 라벨 설정 (`labels`보다 우선, `series[].labels`가 최우선) |
+| `barFont` / `lineFont` | `ChartFontOptions` | 전역 `font` 계승 | 바(`bar`) 및 라인/영역(`line`/`area`) 타입별 독립 라벨 폰트 (`font`보다 우선, `series[].font`가 최우선) |
+| `rightYAxis` | `AxisOptions` | `yAxisIndex: 1` 존재 시 자동 표시 | 우측 보조 Y축 옵션 (`visible`, `min`, `max`, `tickCount`, `title`, `formatter`, `labelColor`, `lineWidth`) |
+| `yAxis` / `xAxis` / `grid` / `annotations` / `zoom` / `pan` | 직교 좌표계 공통 옵션 | - | 좌측 Y축, X축, 배경 격자, 기준선·구간 어노테이션, 휠 줌 & 드래그 팬 지원 |
+
 ---
 
 ## 4. 커스텀 렌더러 및 포맷터 시그니처
@@ -202,24 +230,24 @@
 
 | 메서드 | 지원 차트 | 설명 |
 | :--- | :--- | :--- |
-| `update(partialOptions)` | 전체 6종 | 데이터/스타일/범례/여백 동적 갱신 및 리렌더링 |
-| `resize(width, height)` | 전체 6종 | 캔버스 크기 수동 재설정 및 `'resize'` 이벤트 발행 |
-| `render(animate?: boolean)` | 전체 6종 | 전체 레이어 수동 리렌더링 |
-| `replayAnimation()` | 전체 6종 | 등장 애니메이션 처음부터 재실행 |
-| `resetZoom()` | `BarChart`, `LineChart` | 줌/팬 뷰포트를 전체 데이터 범위로 초기화 |
-| `getEffectivePadding(w?, h?)` | 전체 6종 | 반응형 및 범례 예약 여백이 합산된 최종 `Padding` 반환 |
-| `toSVG(exportOptions?: SvgExportOptions)` | 전체 6종 | Figma 호환 순수 벡터 SVG XML 문자열 반환 (`width`, `height`, `backgroundColor`, `backgroundRadius`, `includeLegend`, `includeGrid`, `includeAnnotations`) |
-| `on(event, handler)` / `off(event, handler)` | 전체 6종 | 이벤트 구독 (`on`은 구독 해제 함수 반환) 및 해제 |
-| `setSelected(index, seriesKey?)` / `getSelected()` | 전체 6종 | 선택 항목(강조 + 비선택 디밍)을 프로그래매틱하게 설정/해제(`null`) 및 조회 |
-| `highlight(index, options?)` / `clearHighlight()` | 전체 6종 | 특정 인덱스를 `interaction` 레이어(파이/도넛은 팝아웃, 퍼널은 글로우, 레이더는 가이드선+강조 링)에 프로그래매틱 하이라이트 (`showTooltip` 기본 `false`, `'hover'` 재발행 안 함 → 다중 차트 동기화 유틸 `syncChartHighlights()` 지원) |
-| `destroy()` | 전체 6종 | `ResizeObserver`, `window` 리스너, rAF, DOM 요소, 이벤트 완전 해제 |
+| `update(partialOptions)` | 전체 7종 | 데이터/스타일/범례/여백 동적 갱신 및 리렌더링 |
+| `resize(width, height)` | 전체 7종 | 캔버스 크기 수동 재설정 및 `'resize'` 이벤트 발행 |
+| `render(animate?: boolean)` | 전체 7종 | 전체 레이어 수동 리렌더링 |
+| `replayAnimation()` | 전체 7종 | 등장 애니메이션 처음부터 재실행 |
+| `resetZoom()` | `Chart`, `BarChart`, `LineChart` | 줌/팬 뷰포트를 전체 데이터 범위로 초기화 |
+| `getEffectivePadding(w?, h?)` | 전체 7종 | 반응형 및 범례 예약 여백이 합산된 최종 `Padding` 반환 |
+| `toSVG(exportOptions?: SvgExportOptions)` | 전체 7종 | Figma 호환 순수 벡터 SVG XML 문자열 반환 (`width`, `height`, `backgroundColor`, `backgroundRadius`, `includeLegend`, `includeGrid`, `includeAnnotations`) |
+| `on(event, handler)` / `off(event, handler)` | 전체 7종 | 이벤트 구독 (`on`은 구독 해제 함수 반환) 및 해제 |
+| `setSelected(index, seriesKey?)` / `getSelected()` | 전체 7종 | 선택 항목(강조 + 비선택 디밍)을 프로그래매틱하게 설정/해제(`null`) 및 조회 |
+| `highlight(index, options?)` / `clearHighlight()` | 전체 7종 | 특정 인덱스를 `interaction` 레이어(파이/도넛은 팝아웃, 퍼널은 글로우, 레이더는 가이드선+강조 링)에 프로그래매틱 하이라이트 (`showTooltip` 기본 `false`, `'hover'` 재발행 안 함 → 다중 차트 동기화 유틸 `syncChartHighlights()` 지원) |
+| `destroy()` | 전체 7종 | `ResizeObserver`, `window` 리스너, rAF, DOM 요소, 이벤트 완전 해제 |
 
 ### 5.2 이벤트 맵
 
-| 이벤트명 | `BarChart` | `LineChart` | `PieChart` / `DonutChart` | `FunnelChart` | `RadarChart` |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `'hover'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` | `{ item, index, axisLabel, seriesKey?, point } \| null` |
-| `'click'` | `{ item, index, seriesKey?, geometry }` | `{ item, index, seriesKey?, point }` | `{ item, index, slice }` | `{ item, index, stage }` | `{ item, index, axisLabel, seriesKey?, point }` |
-| `'select'` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` | `{ item, index, axisLabel, seriesKey?, point } \| null` |
-| `'resize'` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` |
-| `'legendToggle'` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` |
+| 이벤트명 | `Chart` | `BarChart` | `LineChart` | `PieChart` / `DonutChart` | `FunnelChart` | `RadarChart` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `'hover'` | `{ item, index, seriesKey?, seriesType?, geometry?, point? } \| null` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` | `{ item, index, axisLabel, seriesKey?, point } \| null` |
+| `'click'` | `{ item, index, seriesKey?, seriesType?, geometry?, point? }` | `{ item, index, seriesKey?, geometry }` | `{ item, index, seriesKey?, point }` | `{ item, index, slice }` | `{ item, index, stage }` | `{ item, index, axisLabel, seriesKey?, point }` |
+| `'select'` | `{ item, index, seriesKey?, seriesType?, geometry?, point? } \| null` | `{ item, index, seriesKey?, geometry } \| null` | `{ item, index, seriesKey?, point } \| null` | `{ item, index, slice } \| null` | `{ item, index, stage } \| null` | `{ item, index, axisLabel, seriesKey?, point } \| null` |
+| `'resize'` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` | `{ width, height, isCompact }` |
+| `'legendToggle'` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` | `{ item, active }` |

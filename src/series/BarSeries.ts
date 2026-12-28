@@ -45,6 +45,8 @@ export interface NormalizedBarSeries {
   color?: ColorAccessor;
   /** 시리즈 외곽선 설정 */
   border?: BarBorderStyle | ((item: DataItem, index: number) => BarBorderStyle | undefined);
+  /** 시리즈 개별 데이터 라벨 설정 오버라이드 (선택) */
+  labels?: DataLabelOptions;
   /** 범례 및 툴팁용 대표 단색 */
   swatchColor: string;
 }
@@ -75,6 +77,8 @@ export interface BarGeometry {
   seriesColor?: ColorAccessor;
   /** 시리즈 전용 테두리 오버라이드 (선택) */
   seriesBorder?: BarBorderStyle | ((item: DataItem, index: number) => BarBorderStyle | undefined);
+  /** 시리즈 전용 데이터 라벨 오버라이드 (선택) */
+  seriesLabels?: DataLabelOptions;
   /** 스택 모드 등에서 개별 바에 적용할 모서리 둥글기 오버라이드 (선택) */
   borderRadiusOverride?: BorderRadius;
   /** 대표 단색 (툴팁/범례 연동용) */
@@ -287,6 +291,7 @@ export class BarSeries {
             seriesIndex: s,
             seriesColor: series.color,
             seriesBorder: series.border,
+            seriesLabels: series.labels,
             swatchColor: series.swatchColor,
             borderRadiusOverride: this.resolveEffectiveRadius(
               this.barOptions.borderRadius,
@@ -311,6 +316,7 @@ export class BarSeries {
             seriesIndex: s,
             seriesColor: series.color,
             seriesBorder: series.border,
+            seriesLabels: series.labels,
             swatchColor: series.swatchColor,
             borderRadiusOverride: !isPositive
               ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true, false)
@@ -400,6 +406,7 @@ export class BarSeries {
             seriesIndex: s,
             seriesColor: series.color,
             seriesBorder: series.border,
+            seriesLabels: series.labels,
             swatchColor: series.swatchColor,
             borderRadiusOverride: isTopCap
               ? this.resolveEffectiveRadius(this.barOptions.borderRadius, false, true)
@@ -432,6 +439,7 @@ export class BarSeries {
             seriesIndex: s,
             seriesColor: series.color,
             seriesBorder: series.border,
+            seriesLabels: series.labels,
             swatchColor: series.swatchColor,
             borderRadiusOverride: isTopCap ? this.barOptions.borderRadius : 0,
             percentage,
@@ -469,6 +477,7 @@ export class BarSeries {
             seriesIndex: s,
             seriesColor: series.color,
             seriesBorder: series.border,
+            seriesLabels: series.labels,
             swatchColor: series.swatchColor,
             borderRadiusOverride: isBottomCap
               ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true, true)
@@ -502,6 +511,7 @@ export class BarSeries {
             seriesIndex: s,
             seriesColor: series.color,
             seriesBorder: series.border,
+            seriesLabels: series.labels,
             swatchColor: series.swatchColor,
             borderRadiusOverride: isBottomCap
               ? this.resolveEffectiveRadius(this.barOptions.borderRadius, true, false)
@@ -605,9 +615,10 @@ export class BarSeries {
           this.drawSingleBar(ctx, geom);
         }
 
-        if (this.labelOptions?.visible && labelAlpha > 0.01) {
+        const effLabelOpts = this.resolveLabelOptions(geom);
+        if (effLabelOpts?.visible && labelAlpha > 0.01) {
           // 스택 모드에서 top-outside 라벨이면 최끝단 바에만 그리거나 충분한 크기의 바 내부에 표시
-          if (isStacked && (this.labelOptions.position || 'top-outside') === 'top-outside') {
+          if (isStacked && (effLabelOpts.position || 'top-outside') === 'top-outside') {
             if (gIdx === geoms.length - 1) {
               ctx.save();
               ctx.globalAlpha = labelAlpha * itemAlpha;
@@ -697,11 +708,23 @@ export class BarSeries {
   }
 
   /**
+   * 개별 바에 적용할 최종 데이터 라벨 옵션을 계산합니다 (`seriesLabels`가 차트 공통 `labelOptions`를 덮어씀).
+   */
+  private resolveLabelOptions(geom: BarGeometry): DataLabelOptions | undefined {
+    if (!geom.seriesLabels) return this.labelOptions;
+    return {
+      ...this.labelOptions,
+      ...geom.seriesLabels,
+    };
+  }
+
+  /**
    * 데이터 수치 라벨 렌더링 (다양한 위치 및 커스텀 포맷터 지원)
    */
   private drawDataLabel(ctx: CanvasRenderingContext2D, geom: BarGeometry): void {
     const { x, y, width, height, item, index } = geom;
-    const opts = this.labelOptions!;
+    const opts = this.resolveLabelOptions(geom);
+    if (!opts) return;
     const horizontal = this.isHorizontal();
     const pos = opts.position || 'top-outside';
 
@@ -969,29 +992,30 @@ export class BarSeries {
       });
       if (rectEl) barEls.push(rectEl);
 
-      const pos = this.labelOptions?.position || 'top-outside';
+      const effLabelOpts = this.resolveLabelOptions(geom);
+      const pos = effLabelOpts?.position || 'top-outside';
       const hasRoomForLabel = horizontal
         ? geom.height >= 11 && (!pos.startsWith('inside') || geom.width >= 20)
         : geom.width >= 14;
 
-      if (drawLabel && this.labelOptions?.visible && hasRoomForLabel) {
+      if (drawLabel && effLabelOpts?.visible && hasRoomForLabel) {
         if (pos !== 'none') {
-          const offset = this.labelOptions.offset ?? 6;
-          const font = this.labelOptions.font || '600 11px Pretendard, sans-serif';
+          const offset = effLabelOpts.offset ?? 6;
+          const font = effLabelOpts.font || '600 11px Pretendard, sans-serif';
           const color =
-            typeof this.labelOptions.color === 'function'
-              ? this.labelOptions.color(geom.item, geom.index)
-              : this.labelOptions.color || (pos.startsWith('inside') ? '#FFFFFF' : '#94A3B8');
+            typeof effLabelOpts.color === 'function'
+              ? effLabelOpts.color(geom.item, geom.index)
+              : effLabelOpts.color || (pos.startsWith('inside') ? '#FFFFFF' : '#94A3B8');
 
           const safeValStr =
             typeof geom.item.value === 'number' && Number.isFinite(geom.item.value)
               ? geom.item.value.toLocaleString()
               : '-';
           const text =
-            geom.percentage !== undefined && this.getMode() === 'percent' && !this.labelOptions.formatter
+            geom.percentage !== undefined && this.getMode() === 'percent' && !effLabelOpts.formatter
               ? `${geom.percentage.toFixed(0)}%`
-              : this.labelOptions.formatter
-                ? this.labelOptions.formatter(geom.item.value, geom.item, geom.index)
+              : effLabelOpts.formatter
+                ? effLabelOpts.formatter(geom.item.value, geom.item, geom.index)
                 : safeValStr;
 
           const isNegative = typeof geom.item.value === 'number' && geom.item.value < 0;

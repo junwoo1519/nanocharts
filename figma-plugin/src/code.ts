@@ -350,8 +350,12 @@ function computePaddingForCodegen(state: any): { top: number; right: number; bot
     state.chartType === 'radar';
 
   const isHorizontalBar = state.chartType === 'bar' && state.barOrientation === 'horizontal';
+  const isMixedDual = state.chartType === 'mixed' && state.mixedDualAxis !== false;
   let top = Math.max(16, basePad + (hasLegend && legendPos.startsWith('top') ? 22 : 6));
-  let right = Math.max(16, basePad + (hasLegend && legendPos.startsWith('right') ? 88 : isHorizontalBar ? 20 : 0));
+  let right = Math.max(
+    isMixedDual ? 42 : 16,
+    basePad + (hasLegend && legendPos.startsWith('right') ? 88 : isMixedDual ? 22 : isHorizontalBar ? 20 : 0)
+  );
   let bottom = Math.max(
     isPieOrFunnel ? 18 : 34,
     basePad + (hasLegend && legendPos.startsWith('bottom') ? 28 : isPieOrFunnel ? 0 : 12)
@@ -430,6 +434,22 @@ function generateDevModeCodeBlocks(
     radarShowPoints: true,
     radarAlternateFill: false,
     radarLabelPos: 'outside',
+    mixedPreset: 'bar-line',
+    mixedCurve: 'smooth',
+    mixedDualAxis: true,
+    mixedRightTitle: '(%)',
+    mixedRightSuffix: '%',
+    mixedBarShowLabels: true,
+    mixedBarLabelPos: 'inside-center',
+    mixedBarLabelOffset: 6,
+    mixedBarFontSize: 11,
+    mixedBarFontWeight: '600',
+    mixedLineShowLabels: true,
+    mixedLineLabelPos: 'top-outside',
+    mixedLineLabelOffset: 10,
+    mixedLineFontSize: 12,
+    mixedLineFontWeight: '700',
+    mixedLineLabelColor: 'series',
     paddingToken: 'padding/p-6',
     paddingPx: 24,
     gapToken: 'gap/gap-2',
@@ -680,6 +700,79 @@ function generateDevModeCodeBlocks(
     if (annotationsCode) optionsLines.push(annotationsCode);
     optionsLines.push(buildXAxisCodeForCodegen());
     optionsLines.push(buildYAxisCodeForCodegen(false));
+  } else if (state.chartType === 'mixed') {
+    className = 'Chart';
+    const preset = state.mixedPreset || 'bar-line';
+    const useDual = state.mixedDualAxis !== false && multiSeries.length >= 2;
+    const rightSuffix = String(state.mixedRightSuffix || '').trim();
+    const rightTitle = String(state.mixedRightTitle || '').trim();
+    const mixedBarPos = state.mixedBarLabelPos || 'inside-center';
+    const mixedLinePos = state.mixedLineLabelPos || 'top-outside';
+    const mixedBarShow = state.showLabels && state.mixedBarShowLabels !== false;
+    const mixedLineShow = state.showLabels && state.mixedLineShowLabels !== false;
+    const isInsideMixedBar =
+      mixedBarPos === 'inside-top' || mixedBarPos === 'inside-center' || mixedBarPos === 'inside-bottom';
+    const mixedSeriesCode = multiSeries
+      .map((s, idx) => {
+        const isLast = idx === multiSeries.length - 1;
+        const sType =
+          preset === 'dual-line'
+            ? 'line'
+            : preset === 'area-line'
+              ? idx === 0
+                ? 'area'
+                : 'line'
+              : multiSeries.length > 1 && isLast
+                ? 'line'
+                : 'bar';
+        const tok = cssTokens[idx % cssTokens.length];
+        const figmaVar = safeTokens[idx % safeTokens.length];
+        const yIdx = useDual && isLast ? 1 : 0;
+        const seriesLabelParts: string[] = [];
+        if (sType !== 'bar') {
+          if (state.mixedLineLabelColor !== 'text') seriesLabelParts.push(`color: '${tok}'`);
+          if (yIdx === 1 && rightSuffix) {
+            seriesLabelParts.push(`formatter: (v) => \`\${v.toLocaleString()}${rightSuffix}\``);
+          }
+        }
+        const seriesLabelLine =
+          seriesLabelParts.length > 0 ? `\n      labels: { ${seriesLabelParts.join(', ')} },` : '';
+        return `    {\n      type: '${sType}',\n      name: ${JSON.stringify(s.name)},\n      data: ${JSON.stringify(s.data)},\n      color: '${tok}', // ${figmaVar}\n      yAxisIndex: ${yIdx},${seriesLabelLine}\n    },`;
+      })
+      .join('\n');
+
+    optionsLines.push(`  xLabels: ${JSON.stringify(xLabels)},`);
+    optionsLines.push(`  series: [\n${mixedSeriesCode}\n  ],`);
+    optionsLines.push(
+      `  barFont: { family: ${JSON.stringify(fontFamily)}, size: ${state.mixedBarFontSize ?? 11}, weight: '${state.mixedBarFontWeight || '600'}' },`
+    );
+    optionsLines.push(
+      `  lineFont: { family: ${JSON.stringify(fontFamily)}, size: ${state.mixedLineFontSize ?? 12}, weight: '${state.mixedLineFontWeight || '700'}' },`
+    );
+    optionsLines.push(
+      `  bar: {\n    mode: '${preset === 'stacked-bar-line' ? 'stacked' : 'grouped'}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${state.gapPx ?? 0},\n    borderRadius: [${state.radius}, ${state.radius}, 0, 0],\n  },`
+    );
+    optionsLines.push(
+      `  line: {\n    width: 2.5,\n    curve: '${state.mixedCurve || 'smooth'}',\n  },`
+    );
+    optionsLines.push(`  points: { fill: '${bgToken}' },`);
+    optionsLines.push(legendCode);
+    optionsLines.push(
+      `  barLabels: {\n    visible: ${mixedBarShow},\n    position: '${mixedBarPos}',\n    color: '${isInsideMixedBar ? insideLabelToken : strongTextToken}',\n    offset: ${state.mixedBarLabelOffset ?? 6},\n  },`
+    );
+    optionsLines.push(
+      `  lineLabels: {\n    visible: ${mixedLineShow},\n    position: '${mixedLinePos}',\n    color: '${strongTextToken}',\n    offset: ${state.mixedLineLabelOffset ?? 10},\n  },`
+    );
+    optionsLines.push(gridCode);
+    if (annotationsCode) optionsLines.push(annotationsCode);
+    optionsLines.push(buildXAxisCodeForCodegen());
+    optionsLines.push(buildYAxisCodeForCodegen(false));
+    if (useDual) {
+      const rightProps = [`visible: true`, `labelColor: '${labelToken}'`];
+      if (rightTitle) rightProps.push(`title: ${JSON.stringify(rightTitle)}`);
+      if (rightSuffix) rightProps.push(`formatter: (v) => \`\${v}${rightSuffix}\``);
+      optionsLines.push(`  rightYAxis: { ${rightProps.join(', ')} },`);
+    }
   } else if (state.chartType === 'funnel') {
     className = 'FunnelChart';
     const funnelLabelPos = state.funnelLabelPos || 'inside';
@@ -2187,6 +2280,7 @@ function buildResponsiveFigmaLayout(
   const topChildren = [...rootFrame.children];
   const plotGroupNodes: any[] = [];
   let yAxisGroup: any = null;
+  let rightYAxisGroup: any = null;
   let xAxisGroup: any = null;
   let legendGroup: any = null;
 
@@ -2200,6 +2294,8 @@ function buildResponsiveFigmaLayout(
       }
     } else if (name === 'Y-Axis') {
       yAxisGroup = child;
+    } else if (name === 'Right Y-Axis') {
+      rightYAxisGroup = child;
     } else if (name === 'X-Axis') {
       xAxisGroup = child;
     } else if (name === 'Legend') {
@@ -2244,6 +2340,47 @@ function buildResponsiveFigmaLayout(
     }
     try {
       yAxisGroup.remove();
+    } catch {
+      // 빈 그룹 자동 제거됨
+    }
+  }
+
+  // 1-2. Right Y-Axis 서브 프레임 (우측 고정, 상하 플롯 영역과 1:1 스트레치)
+  if (rightYAxisGroup) {
+    const rightYFrame = figma.createFrame();
+    rightYFrame.name = 'Right Y-Axis';
+    rightYFrame.fills = [];
+    rightYFrame.clipsContent = false;
+    const rightFrameW = Math.max(10, plotRight);
+    rightYFrame.resizeWithoutConstraints(rightFrameW, plotH);
+    rightYFrame.x = Math.max(0, W - rightFrameW);
+    rightYFrame.y = plotTop;
+    rootFrame.appendChild(rightYFrame);
+    rightYFrame.constraints = { horizontal: 'MAX', vertical: 'STRETCH' };
+
+    const leaves = collectLeafNodes(rightYAxisGroup);
+    for (const leaf of leaves) {
+      const localX = leaf.x - rightYFrame.x;
+      const localY = leaf.y - plotTop;
+      if (leaf.type === 'TEXT') {
+        if (leaf.name === 'Right Y-Axis Title') {
+          appendPinnedNode(rightYFrame, leaf, localX, localY, 'MAX', 'MIN', 'MAX', 'MAX');
+        } else {
+          appendPinnedNode(rightYFrame, leaf, localX, localY, 'MIN', 'SCALE', 'MIN', 'CENTER');
+        }
+      } else {
+        rightYFrame.appendChild(leaf);
+        leaf.x = localX;
+        leaf.y = localY;
+        try {
+          leaf.constraints = { horizontal: 'MIN', vertical: 'STRETCH' };
+        } catch {
+          // 무시
+        }
+      }
+    }
+    try {
+      rightYAxisGroup.remove();
     } catch {
       // 빈 그룹 자동 제거됨
     }

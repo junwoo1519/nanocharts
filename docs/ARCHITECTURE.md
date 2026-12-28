@@ -1,6 +1,6 @@
 # 아키텍처 명세서 (`docs/ARCHITECTURE.md`)
 
-> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.0`)의 폴더 구조, 데이터에서 렌더링·인터랙션·SVG 추출로 이어지는 핵심 파이프라인, 내부 상태 관리 및 60fps 최적화 구조를 정리합니다.
+> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.1`)의 폴더 구조, 데이터에서 렌더링·인터랙션·SVG 추출로 이어지는 핵심 파이프라인, 내부 상태 관리 및 60fps 최적화 구조를 정리합니다.
 
 ---
 
@@ -10,7 +10,7 @@
 src/
 ├── index.ts                # Public Export 진입점
 ├── types/index.ts          # 전역 타입 및 인터페이스 단일 진실 원천(SSOT)
-├── core/                   # 오케스트레이터 & 인프라 (Chart, LineChart, PieChart, DonutChart, FunnelChart, RadarChart, LayerManager, Animator, EventEmitter)
+├── core/                   # 오케스트레이터 & 인프라 (MixedChart(Chart), Chart(BarChart), LineChart, PieChart, DonutChart, FunnelChart, RadarChart, LayerManager, Animator, EventEmitter)
 ├── scale/                  # 데이터 ↔ 픽셀 좌표 변환 엔진 (Scale, LinearScale, BandScale)
 ├── series/                 # 순수 Canvas 2D 도형 및 SVG 직렬화 렌더러 (BarSeries, LineSeries, PieSeries, FunnelSeries, RadarSeries)
 ├── components/             # 보조 시각화 및 DOM 인터랙션 컴포넌트 (Axis, Grid, Annotations, EmptyState, Tooltip, Legend)
@@ -36,9 +36,9 @@ flowchart LR
    - `BarChart`·`LineChart`의 다중 시리즈(`series`)는 `normalizeMultiSeries()`에서 `maxLen` 기준으로 슬롯 길이를 맞추고 `number | DataItem`을 표준 `DataItem` 배열로 정규화합니다.
    - `Legend`의 `hiddenKeys` (`Set<string>`)를 기준으로 `activeData` 또는 `activeSeries`를 필터링합니다.
 2. **Scale & Geometry 계산**
-   - **직교 좌표계 차트 (`BarChart`, `LineChart`)**:
+   - **직교 좌표계 차트 (`Chart`, `BarChart`, `LineChart`)**:
      - `BandScale`: `setDomainCount(slotCount)`와 `range([eff.left, width - eff.right])`로 카테고리 슬롯 및 뷰포트 윈도우(`[viewStart, viewEnd]`)를 관리합니다 (`BarChart`의 `bar.orientation: 'horizontal'`에서는 세로 `[eff.top, height - eff.bottom]`으로 자동 스왑).
-     - `LinearScale`: `applyYAxisDomain()`으로 `yAxis.min`/`max` 고정 또는 상하 10% 여유 + `.nice(tickCount)` 도메인을 보정하고, `range([height - eff.bottom, eff.top])`로 수치 축 픽셀 매핑을 수행합니다 (`horizontal` 바 모드에서는 가로 `[eff.left, width - eff.right]`로 자동 스왑). `yAxis.tickCount`는 `Axis`, `Grid`, `computeResponsivePadding`에 공통 전달되어 눈금과 격자선이 1:1 정렬됩니다.
+     - `LinearScale`: `applyYAxisDomain()`으로 `yAxis.min`/`max` 고정 또는 상하 10% 여유 + `.nice(tickCount)` 도메인을 보정하고, `range([height - eff.bottom, eff.top])`로 수치 축 픽셀 매핑을 수행합니다 (`horizontal` 바 모드에서는 가로 `[eff.left, width - eff.right]`로 자동 스왑). `Chart`에서는 `yAxisIndex: 1` 시리즈가 존재하거나 `rightYAxis.visible: true`일 때 우측 보조 스케일(`rightYScale`)과 `Axis.renderRightYAxis()`를 함께 구동합니다. `yAxis.tickCount`는 `Axis`, `Grid`, `computeResponsivePadding`에 공통 전달되어 눈금과 격자선이 1:1 정렬됩니다.
      - `LineChart`의 `stacked: true` 모드에서는 `initScales()` 시점에 각 시리즈의 `baseValues[]`와 `stackedValues[]`를 사전 누적 계산합니다.
    - **비직교 좌표계 차트 (`PieChart`, `DonutChart`, `FunnelChart`, `RadarChart`)**:
      - `PieSeries.calculateSlices()`: 중심점 `(cx, cy)`, 반응형 반지름, 12시(`-PI/2`) 기준 시작/종료 각도, 잔여 `isTrack` 조각을 계산해 `this.slices`에 캐싱합니다.
@@ -46,7 +46,7 @@ flowchart LR
      - `RadarSeries.calculateLayout()`: 축 라벨 여유 폭을 반영한 중심점 `(cx, cy)`·최대 반지름, `LinearScale.nice()` 기반 상한 도메인, 축 각도(`angles[]`) 및 시리즈별 꼭짓점 좌표를 계산합니다.
 3. **3단 멀티 레이어 Canvas 렌더링 (`LayerManager`)**
    - **`background` (z-index: 1, `pointer-events: none`)**: `Grid.render()`, `Annotations.render(..., 'behind')`, `Axis.renderYAxis()`, `Axis.renderXAxis()` 및 `RadarSeries.renderBackground()`(거미줄 격자·방사축선·눈금·축 라벨)를 렌더링합니다. 애니메이션 프레임 중에는 다시 그리지 않고 1회만 고정 렌더링합니다.
-   - **`series` (z-index: 2, `pointer-events: none`)**: `Animator`의 `progress (0 → 1)`에 따라 데이터 도형과 라벨, 그리고 `Annotations.render(..., 'front')`를 그립니다.
+   - **`series` (z-index: 2, `pointer-events: none`)**: `Animator`의 `progress (0 → 1)`에 따라 데이터 도형과 라벨, 그리고 `Annotations.render(..., 'front')`를 그립니다 (`Chart`는 `bar` → `area` → `line` 순서로 합성 렌더링).
      - `BarSeries`: 뷰포트 컬링(`[start, end]`) + 높이 성장(Grow) 애니메이션.
      - `LineSeries`: 좌→우 클리핑 와이프(Wipe) + 수직 상승 보간, 포인트 수가 `samplingThreshold`(`600`)를 초과하면 `downsampleLTTB()` 적용.
      - `PieSeries`: 360° 시계 방향 Sweep + 반지름 85%→100% 확장.

@@ -1,6 +1,7 @@
-import { BarChart, LineChart, PieChart, RadarChart } from '../src';
+import { Chart, BarChart, LineChart, PieChart, RadarChart } from '../src';
 import type {
   DataItem,
+  ChartOptions,
   BarChartOptions,
   LineChartOptions,
   PieChartOptions,
@@ -16,7 +17,7 @@ import type {
   LegendOptions,
 } from '../src';
 
-type ChartMode = 'bar' | 'line' | 'pie' | 'radar';
+type ChartMode = 'bar' | 'line' | 'mixed' | 'pie' | 'radar';
 type SeriesMode = 'single' | 'grouped' | 'stacked' | 'percent';
 type ThemeType = 'indigo-purple' | 'cyber-cyan' | 'conditional' | 'warm-orange';
 
@@ -321,6 +322,7 @@ let currentMultiLine = generateMultiLineSeries(currentCount);
 
 let barChart: BarChart | null = null;
 let lineChart: LineChart | null = null;
+let mixedChart: Chart | null = null;
 let pieChart: PieChart | null = null;
 let radarChart: RadarChart | null = null;
 
@@ -344,6 +346,10 @@ function destroyActiveChart() {
     lineChart.destroy();
     lineChart = null;
   }
+  if (mixedChart) {
+    mixedChart.destroy();
+    mixedChart = null;
+  }
   if (pieChart) {
     pieChart.destroy();
     pieChart = null;
@@ -358,18 +364,19 @@ function destroyActiveChart() {
 function updateControlsVisibility() {
   const isBar = currentMode === 'bar';
   const isLine = currentMode === 'line';
+  const isMixed = currentMode === 'mixed';
   const isPie = currentMode === 'pie';
   const isRadar = currentMode === 'radar';
 
-  document.getElementById('series-mode-control')!.style.display = isPie || isRadar ? 'none' : '';
-  document.getElementById('data-size-control')!.style.display = isPie || isRadar ? 'none' : '';
-  document.getElementById('theme-control')!.style.display = isPie || isRadar ? 'none' : '';
-  document.getElementById('line-curve-control')!.style.display = isLine ? '' : 'none';
+  document.getElementById('series-mode-control')!.style.display = isPie || isRadar || isMixed ? 'none' : '';
+  document.getElementById('data-size-control')!.style.display = isPie || isRadar || isMixed ? 'none' : '';
+  document.getElementById('theme-control')!.style.display = isPie || isRadar || isMixed ? 'none' : '';
+  document.getElementById('line-curve-control')!.style.display = isLine || isMixed ? '' : 'none';
   document.getElementById('pie-hole-control')!.style.display = isPie ? '' : 'none';
   document.getElementById('radar-shape-control')!.style.display = isRadar ? '' : 'none';
   document.getElementById('label-pos-control')!.style.display = isPie || isRadar ? 'none' : '';
-  document.getElementById('bar-radius-control')!.style.display = isBar ? '' : 'none';
-  document.getElementById('bar-ratio-control')!.style.display = isBar ? '' : 'none';
+  document.getElementById('bar-radius-control')!.style.display = isBar || isMixed ? '' : 'none';
+  document.getElementById('bar-ratio-control')!.style.display = isBar || isMixed ? '' : 'none';
   document.getElementById('reset-zoom-btn')!.style.display = isPie || isRadar ? 'none' : '';
 }
 
@@ -480,6 +487,77 @@ function mountChart() {
       lineChart = new LineChart('#chart-wrapper', options);
     });
     totalCountEl.innerText = isMulti ? `${currentCount} × ${currentMultiLine.series.length}` : `${currentData.length}`;
+  } else if (currentMode === 'mixed') {
+    const xLabels = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월'];
+    const options: ChartOptions = {
+      xLabels,
+      series: [
+        {
+          type: 'bar',
+          name: '매출 (억원)',
+          data: [120, 155, 138, 192, 225, 260, 240, 295],
+          color: { type: 'linear', from: '#6366F1', to: '#4F46E5', direction: 'vertical' },
+          yAxisIndex: 0,
+        },
+        {
+          type: 'bar',
+          name: '영업이익 (억원)',
+          data: [45, 62, 52, 78, 95, 112, 104, 132],
+          color: { type: 'linear', from: '#10B981', to: '#059669', direction: 'vertical' },
+          yAxisIndex: 0,
+        },
+        {
+          type: 'line',
+          name: '성장률 (%)',
+          data: [12, 18, 14, 24, 29, 34, 31, 42],
+          color: '#F59E0B',
+          yAxisIndex: 1,
+          curve: currentCurve,
+          labels: {
+            color: '#FBBF24',
+            formatter: (v) => `${v}%`,
+          },
+        },
+      ],
+      barFont: { family: 'Pretendard, sans-serif', size: 10, weight: 600 },
+      lineFont: { family: 'Pretendard, sans-serif', size: 12, weight: 700 },
+      bar: {
+        mode: 'grouped',
+        widthRatio: currentWidthRatio,
+        borderRadius: [currentRadius, currentRadius, 0, 0],
+      },
+      line: { width: 2.5, curve: currentCurve },
+      points: { fill: '#0B0F19' },
+      legend: getLegendConfig(),
+      animation: animConfig,
+      selection: { enabled: true },
+      barLabels: {
+        visible: currentLabelPos !== 'none',
+        position: currentLabelPos === 'top-outside' ? 'inside-center' : currentLabelPos,
+        color: '#F8FAFC',
+        offset: 6,
+      },
+      lineLabels: {
+        visible: currentLabelPos !== 'none',
+        position: 'top-outside',
+        offset: 10,
+      },
+      grid: { y: { visible: true, color: '#1E293B', lineWidth: 1, lineDash: [3, 3] } },
+      xAxis: { font: '11px Pretendard, sans-serif', labelColor: '#64748B', color: '#1E293B' },
+      yAxis: { font: '11px Pretendard, sans-serif', labelColor: '#64748B', title: '(억원)' },
+      rightYAxis: {
+        visible: true,
+        font: '11px Pretendard, sans-serif',
+        labelColor: '#F59E0B',
+        title: '(%)',
+        formatter: (v) => `${v}%`,
+      },
+    };
+
+    measureRender(() => {
+      mixedChart = new Chart('#chart-wrapper', options);
+    });
+    totalCountEl.innerText = `${xLabels.length} × 3`;
   } else if (currentMode === 'pie') {
     const pieData = generatePieData();
     const options: PieChartOptions = {
@@ -636,6 +714,9 @@ curveSelect.addEventListener('change', () => {
         line: { curve: currentCurve },
       });
     }
+    if (mixedChart) {
+      mixedChart.update({ line: { curve: currentCurve } });
+    }
   });
 });
 
@@ -673,6 +754,7 @@ labelPosSelect.addEventListener('change', () => {
     };
     if (barChart) barChart.update({ labels: labelCfg });
     if (lineChart) lineChart.update({ labels: labelCfg });
+    if (mixedChart) mixedChart.update({ labels: labelCfg });
   });
 });
 
@@ -687,6 +769,9 @@ radiusRange.addEventListener('input', () => {
       barChart.update({
         bar: getBarThemeOptions(currentTheme, currentRadius, currentWidthRatio),
       });
+    }
+    if (mixedChart) {
+      mixedChart.update({ bar: { borderRadius: [currentRadius, currentRadius, 0, 0] } });
     }
   });
 });
@@ -704,6 +789,9 @@ ratioRange.addEventListener('input', () => {
         bar: getBarThemeOptions(currentTheme, currentRadius, currentWidthRatio),
       });
     }
+    if (mixedChart) {
+      mixedChart.update({ bar: { widthRatio: currentWidthRatio } });
+    }
   });
 });
 
@@ -719,6 +807,10 @@ easingSelect.addEventListener('change', () => {
   if (lineChart) {
     lineChart.update({ animation: animConfig });
     lineChart.replayAnimation();
+  }
+  if (mixedChart) {
+    mixedChart.update({ animation: animConfig });
+    mixedChart.replayAnimation();
   }
   if (pieChart) {
     pieChart.update({ animation: animConfig });
@@ -745,6 +837,7 @@ radarShapeSelect.addEventListener('change', () => {
 document.getElementById('replay-anim-btn')!.addEventListener('click', () => {
   if (barChart) barChart.replayAnimation();
   if (lineChart) lineChart.replayAnimation();
+  if (mixedChart) mixedChart.replayAnimation();
   if (pieChart) pieChart.replayAnimation();
   if (radarChart) radarChart.replayAnimation();
 });
@@ -757,6 +850,7 @@ legendPosSelect.addEventListener('change', () => {
   measureRender(() => {
     if (barChart) barChart.update({ legend: legendCfg });
     if (lineChart) lineChart.update({ legend: legendCfg });
+    if (mixedChart) mixedChart.update({ legend: legendCfg });
     if (pieChart) pieChart.update({ legend: legendCfg });
     if (radarChart) radarChart.update({ legend: legendCfg });
   });
@@ -767,6 +861,7 @@ document.getElementById('reset-zoom-btn')!.addEventListener('click', () => {
   measureRender(() => {
     if (barChart) barChart.resetZoom();
     if (lineChart) lineChart.resetZoom();
+    if (mixedChart) mixedChart.resetZoom();
   });
 });
 
@@ -777,6 +872,7 @@ copySvgBtn.addEventListener('click', async () => {
   const exportOpts = { backgroundColor: '#151C2C', backgroundRadius: 16 };
   if (barChart) svg = barChart.toSVG(exportOpts);
   else if (lineChart) svg = lineChart.toSVG(exportOpts);
+  else if (mixedChart) svg = mixedChart.toSVG(exportOpts);
   else if (pieChart) svg = pieChart.toSVG(exportOpts);
   else if (radarChart) svg = radarChart.toSVG(exportOpts);
 

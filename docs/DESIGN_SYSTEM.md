@@ -1,6 +1,6 @@
 # 디자인 시스템 명세서 (`docs/DESIGN_SYSTEM.md`)
 
-> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.0`)에 내장된 컬러 팔레트, 디자인 토큰 해석 체계, 타이포그래피, 여백 및 반응형 규칙, 축/그리드/범례 배치 규칙, DOM 스타일 격리 방식을 실제 코드(`src/utils/tokens.ts`, `src/utils/responsive.ts`, `src/components/`) 기준으로 정리합니다.
+> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.1`)에 내장된 컬러 팔레트, 디자인 토큰 해석 체계, 타이포그래피, 여백 및 반응형 규칙, 축/그리드/범례 배치 규칙, DOM 스타일 격리 방식을 실제 코드(`src/utils/tokens.ts`, `src/utils/responsive.ts`, `src/components/`) 기준으로 정리합니다.
 
 ---
 

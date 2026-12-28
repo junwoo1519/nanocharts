@@ -175,6 +175,69 @@ export class Axis {
     ctx.restore();
   }
 
+  /**
+   * 듀얼 Y축 차트 전용: 플롯 우측 경계에 보조 Y축 눈금, 기준선 및 단위/타이틀을 렌더링합니다.
+   */
+  static renderRightYAxis(
+    ctx: CanvasRenderingContext2D,
+    options: AxisOptions | undefined,
+    rightYScale: LinearScale,
+    chartWidth: number,
+    padding: Padding
+  ): void {
+    if (options?.visible === false) return;
+
+    const tickCount = normalizeAxisTickCount(options?.tickCount, 5);
+    const ticks = rightYScale.ticks(tickCount);
+    const font =
+      options?.font || '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const labelColor = resolveColor(options?.labelColor || '#94A3B8');
+    const labelOffset = options?.labelOffset ?? 8;
+    const axisX = chartWidth - padding.right;
+    const x = axisX + labelOffset;
+    const maxLabelWidth = Math.max(12, padding.right - labelOffset - 2);
+
+    ctx.save();
+    ctx.font = font;
+    ctx.fillStyle = labelColor;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    for (const tick of ticks) {
+      const y = rightYScale.scale(tick);
+      const rawText = options?.formatter ? options.formatter(tick) : tick.toLocaleString();
+      const text = truncateText(ctx, rawText, maxLabelWidth);
+      ctx.fillText(text, x, y);
+    }
+
+    if (options?.lineWidth && options.lineWidth > 0) {
+      ctx.strokeStyle = resolveColor(options.color || '#CBD5E1');
+      ctx.lineWidth = options.lineWidth;
+      const [r0, r1] = rightYScale.range();
+      ctx.beginPath();
+      ctx.moveTo(axisX, r0);
+      ctx.lineTo(axisX, r1);
+      ctx.stroke();
+    }
+
+    const titleOpt = normalizeAxisTitle(options?.title);
+    if (titleOpt) {
+      const [r0, r1] = rightYScale.range();
+      const plotTop = Math.min(r0, r1);
+      const titleFont = titleOpt.font || font;
+      const titleColor = resolveColor(titleOpt.color || options?.labelColor || '#94A3B8');
+      const titleOffset = titleOpt.offset ?? 10;
+      const titleY = Math.max(12, plotTop - titleOffset);
+      ctx.font = titleFont;
+      ctx.fillStyle = titleColor;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(titleOpt.text, Math.min(chartWidth - 6, axisX + labelOffset + maxLabelWidth), titleY);
+    }
+
+    ctx.restore();
+  }
+
   static renderXAxis(
     ctx: CanvasRenderingContext2D,
     options: AxisOptions | undefined,

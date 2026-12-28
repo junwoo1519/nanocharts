@@ -1265,6 +1265,74 @@ export function buildSvgAxesGroups(
 }
 
 /**
+ * 듀얼 Y축 차트 전용: 우측 보조 Y축을 `<g id="Right Y-Axis">` SVG 벡터 그룹으로 변환합니다.
+ */
+export function buildSvgRightYAxisGroup(
+  rightYAxisOpt: AxisOptions | undefined,
+  rightYScale: LinearScale,
+  chartWidth: number,
+  padding: Padding
+): string {
+  if (rightYAxisOpt?.visible === false) return '';
+
+  const tickCount = normalizeAxisTickCount(rightYAxisOpt?.tickCount, 5);
+  const ticks = rightYScale.ticks(tickCount);
+  const font = rightYAxisOpt?.font || '11px Pretendard, sans-serif';
+  const labelColor = rightYAxisOpt?.labelColor || '#94A3B8';
+  const labelOffset = rightYAxisOpt?.labelOffset ?? 8;
+  const axisX = chartWidth - padding.right;
+  const x = axisX + labelOffset;
+
+  const els: string[] = [];
+  if (rightYAxisOpt?.lineWidth && rightYAxisOpt.lineWidth > 0) {
+    const [r0, r1] = rightYScale.range();
+    const parsedAxisColor = parseSvgColor(rightYAxisOpt.color || '#CBD5E1');
+    els.push(
+      `<line id="Right Y-Axis Line" x1="${fmt(axisX)}" y1="${fmt(r0)}" x2="${fmt(axisX)}" y2="${fmt(r1)}" stroke="${escapeXml(parsedAxisColor.color)}" stroke-width="${fmt(rightYAxisOpt.lineWidth)}" />`
+    );
+  }
+
+  for (const tick of ticks) {
+    const y = rightYScale.scale(tick);
+    const text = rightYAxisOpt?.formatter ? rightYAxisOpt.formatter(tick) : tick.toLocaleString();
+    els.push(
+      svgTextElement({
+        id: `Right Y-Tick: ${text}`,
+        x,
+        y,
+        text,
+        font,
+        fill: labelColor,
+        align: 'left',
+        baseline: 'middle',
+      })
+    );
+  }
+
+  const titleOpt = normalizeAxisTitle(rightYAxisOpt?.title);
+  if (titleOpt) {
+    const [r0, r1] = rightYScale.range();
+    const plotTop = Math.min(r0, r1);
+    const titleOffset = titleOpt.offset ?? 10;
+    const titleY = Math.max(12, plotTop - titleOffset);
+    els.push(
+      svgTextElement({
+        id: 'Right Y-Axis Title',
+        x: Math.min(chartWidth - 6, chartWidth - 8),
+        y: titleY,
+        text: titleOpt.text,
+        font: titleOpt.font || font,
+        fill: titleOpt.color || labelColor,
+        align: 'right',
+        baseline: 'bottom',
+      })
+    );
+  }
+
+  return `<g id="Right Y-Axis">\n    ${els.join('\n    ')}\n  </g>`;
+}
+
+/**
  * 범례(Legend) 항목들을 `<g id="Legend">` 벡터 그룹으로 변환합니다.
  */
 export function buildSvgLegendGroup(

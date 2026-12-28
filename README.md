@@ -1,6 +1,6 @@
 # `@ju9nu7/nanocharts`
 
-> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.0`)의 핵심 특징, 설치 방법, 즉시 실행 가능한 차트별 예제, API 요약 및 Figma 플러그인 연동 방법을 안내합니다.
+> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.1`)의 핵심 특징, 설치 방법, 즉시 실행 가능한 차트별 예제, API 요약 및 Figma 플러그인 연동 방법을 안내합니다.
 
 `@ju9nu7/nanocharts`는 런타임 외부 의존성이 없는(Zero Dependency) 순수 TypeScript + Canvas 2D 기반 초경량 차트 라이브러리입니다. 3단 멀티 레이어 Canvas 아키텍처와 $O(1)$ 히트 테스팅으로 대용량 데이터에서도 60fps 인터랙션을 유지하며, 디자인 토큰(`var(--*)`) 해석과 Figma 호환 순수 벡터(`toSVG()`) 추출을 기본 지원합니다.
 
@@ -20,6 +20,7 @@
 
 | 차트 클래스 | 파일 위치 | 주요 지원 기능 |
 | :--- | :--- | :--- |
+| `Chart` | `src/core/MixedChart.ts` | 통합 혼합 차트 (`type: 'bar' \| 'line' \| 'area'`), 좌/우 듀얼 Y축(`yAxis` + `rightYAxis`, `yAxisIndex: 0 \| 1`), Bar+Line / Stacked Bar+Line / Area+Line / Dual-Axis Line+Line, 통합 툴팁·범례 토글·어노테이션·클릭 선택·빈 상태·줌/팬, `toSVG()` |
 | `BarChart` | `src/core/Chart.ts` | 세로(`vertical`)/가로(`horizontal`) 방향, 단일/다중 시리즈(`grouped`, `stacked`, `percent`), 그라데이션, 조건부 컬러링, 개별 모서리 둥글기, 테두리, 수치 라벨, 어노테이션(`annotations`), 클릭 선택(`selection`), 빈 상태(`emptyState`), 휠 줌 & 드래그 팬, `toSVG()` |
 | `LineChart` | `src/core/LineChart.ts` | 단일/다중 라인 & 누적 영역(`stacked`), `smooth`/`linear`/`step` 보간, Area HSL 채도·명도·투명도 그라데이션, LTTB 다운샘플링, 어노테이션(`annotations`), 클릭 선택(`selection`), 빈 상태(`emptyState`), 크로스헤어, 휠 줌 & 드래그 팬, `toSVG()` |
 | `PieChart` | `src/core/PieChart.ts` | 순수 파이(및 `innerRadiusRatio` 도넛 호환), 평행 픽셀 간격(`sliceGap`), 목표 최대값 배경 트랙(`maxValue`/`trackColor`), 극좌표 히트 테스팅, Lerp 호버 팝아웃(`hoverExplode`), 내부/외부 라벨 및 5종 포맷, `toSVG()` |
@@ -179,7 +180,34 @@ const radar = new RadarChart('#radar-chart', {
 });
 ```
 
-### 6. Figma 호환 SVG 벡터 추출 (`toSVG`)
+### 6. Chart (통합 혼합 차트 — Bar + Line + Area + 듀얼 Y축)
+
+```typescript
+import { Chart } from '@ju9nu7/nanocharts';
+
+const mixed = new Chart('#mixed-chart', {
+  xLabels: ['1월', '2월', '3월', '4월', '5월', '6월'],
+  series: [
+    { type: 'bar', name: '매출(억원)', data: [120, 155, 135, 190, 225, 260], color: 'var(--primary)', yAxisIndex: 0 },
+    {
+      type: 'line',
+      name: '성장률(%)',
+      data: [12, 18, 14, 24, 29, 34],
+      color: 'var(--amber)',
+      yAxisIndex: 1,
+      labels: { color: 'var(--amber)', formatter: (v) => `${v}%` },
+    },
+  ],
+  barFont: { size: 10, weight: 600 },
+  lineFont: { size: 12, weight: 700 },
+  barLabels: { visible: true, position: 'inside-center', color: 'var(--on-primary-ultra-low)' },
+  lineLabels: { visible: true, position: 'top-outside', offset: 10 },
+  yAxis: { title: '(억원)' },
+  rightYAxis: { visible: true, title: '(%)', formatter: (v) => `${v}%` },
+});
+```
+
+### 7. Figma 호환 SVG 벡터 추출 (`toSVG`)
 
 ```typescript
 const svgString = bar.toSVG({

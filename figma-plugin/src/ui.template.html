@@ -336,7 +336,7 @@
     }
     .seg-group {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 3px;
       background: #F4F4F5;
       padding: 3px;
@@ -948,6 +948,7 @@
             <div class="seg-group" id="type-group">
               <button class="seg-btn active" data-type="bar">Bar</button>
               <button class="seg-btn" data-type="line">Line</button>
+              <button class="seg-btn" data-type="mixed">Mixed</button>
               <button class="seg-btn" data-type="donut">Donut</button>
               <button class="seg-btn" data-type="pie">Pie</button>
               <button class="seg-btn" data-type="funnel">Funnel</button>
@@ -1284,6 +1285,128 @@
               <input type="checkbox" id="chk-radar-altfill" />
               <span>동심 격자 교차 음영 (Alternate Fill)</span>
             </label>
+          </div>
+
+          <!-- Mixed (Bar + Line + Area + Dual Y-Axis) 전용 -->
+          <div id="mixed-controls" style="display:none;flex-direction:column;gap:10px;">
+            <div class="row-2">
+              <div class="field">
+                <label>혼합 조합 (Preset)</label>
+                <select id="mixed-preset-select">
+                  <option value="bar-line" selected>Bar + Line (기본)</option>
+                  <option value="stacked-bar-line">Stacked Bar + Line</option>
+                  <option value="area-line">Area + Line</option>
+                  <option value="dual-line">Line + Line (이중 축)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>라인 곡선 형태</label>
+                <select id="mixed-curve-select">
+                  <option value="smooth" selected>부드러운 곡선 (smooth)</option>
+                  <option value="linear">직선 (linear)</option>
+                  <option value="step">계단형 (step)</option>
+                </select>
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chk-mixed-dual-axis" checked />
+              <span>우측 보조 Y축 활성화 (마지막 시리즈 ➔ 우측 축)</span>
+            </label>
+            <div class="row-2" id="mixed-right-axis-fields">
+              <div class="field">
+                <label>우측 Y축 타이틀/단위</label>
+                <input type="text" id="mixed-right-title-input" placeholder="예: (%)" value="(%)" />
+              </div>
+              <div class="field">
+                <label>우측 Y축 수치 접미사</label>
+                <input type="text" id="mixed-right-suffix-input" placeholder="예: %" value="%" />
+              </div>
+            </div>
+
+            <div class="sub-group-label" style="margin-top:4px;">Bar 개별 라벨 · 폰트</div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chk-mixed-bar-labels" checked />
+              <span>Bar 데이터 라벨 표시</span>
+            </label>
+            <div class="row-2" id="mixed-bar-label-fields">
+              <div class="field">
+                <label>Bar 라벨 위치</label>
+                <select id="mixed-bar-label-pos">
+                  <option value="top-outside">바 위 바깥 (top-outside)</option>
+                  <option value="inside-top">바 내부 상단 (inside-top)</option>
+                  <option value="inside-center" selected>바 내부 중앙 (inside-center)</option>
+                  <option value="inside-bottom">바 내부 하단 (inside-bottom)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Bar 라벨 간격 <span class="val-badge" id="mixed-bar-offset-txt">6px</span></label>
+                <div class="slider-box">
+                  <input type="range" id="mixed-bar-offset-slider" min="0" max="24" value="6" step="1" />
+                </div>
+              </div>
+            </div>
+            <div class="row-2" id="mixed-bar-font-fields">
+              <div class="field">
+                <label>Bar 폰트 크기 <span class="val-badge" id="mixed-bar-fontsize-txt">11px</span></label>
+                <div class="slider-box">
+                  <input type="range" id="mixed-bar-fontsize-slider" min="9" max="16" value="11" step="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Bar 폰트 굵기</label>
+                <select id="mixed-bar-fontweight-select">
+                  <option value="400">Regular (400)</option>
+                  <option value="500">Medium (500)</option>
+                  <option value="600" selected>SemiBold (600)</option>
+                  <option value="700">Bold (700)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="sub-group-label" style="margin-top:4px;">Line · Area 개별 라벨 · 폰트</div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chk-mixed-line-labels" checked />
+              <span>Line 데이터 라벨 표시</span>
+            </label>
+            <div class="row-2" id="mixed-line-label-fields">
+              <div class="field">
+                <label>Line 라벨 위치</label>
+                <select id="mixed-line-label-pos">
+                  <option value="top-outside" selected>포인트 위 (top-outside)</option>
+                  <option value="bottom-outside">포인트 아래 (bottom-outside)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Line 라벨 간격 <span class="val-badge" id="mixed-line-offset-txt">10px</span></label>
+                <div class="slider-box">
+                  <input type="range" id="mixed-line-offset-slider" min="0" max="24" value="10" step="1" />
+                </div>
+              </div>
+            </div>
+            <div class="row-2" id="mixed-line-font-fields">
+              <div class="field">
+                <label>Line 폰트 크기 <span class="val-badge" id="mixed-line-fontsize-txt">12px</span></label>
+                <div class="slider-box">
+                  <input type="range" id="mixed-line-fontsize-slider" min="9" max="16" value="12" step="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Line 폰트 굵기</label>
+                <select id="mixed-line-fontweight-select">
+                  <option value="400">Regular (400)</option>
+                  <option value="500">Medium (500)</option>
+                  <option value="600">SemiBold (600)</option>
+                  <option value="700" selected>Bold (700)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" id="mixed-line-color-field">
+              <label>Line 라벨 색상</label>
+              <select id="mixed-line-label-color">
+                <option value="series" selected>시리즈 선 색상 매칭</option>
+                <option value="text">기본 텍스트 색상 (on-surface/highest)</option>
+              </select>
+            </div>
           </div>
         </div>
       </section>
@@ -1874,6 +1997,22 @@
       radarShowPoints: true,
       radarAlternateFill: false,
       radarLabelPos: 'outside',
+      mixedPreset: 'bar-line',
+      mixedCurve: 'smooth',
+      mixedDualAxis: true,
+      mixedRightTitle: '(%)',
+      mixedRightSuffix: '%',
+      mixedBarShowLabels: true,
+      mixedBarLabelPos: 'inside-center',
+      mixedBarLabelOffset: 6,
+      mixedBarFontSize: 11,
+      mixedBarFontWeight: '600',
+      mixedLineShowLabels: true,
+      mixedLineLabelPos: 'top-outside',
+      mixedLineLabelOffset: 10,
+      mixedLineFontSize: 12,
+      mixedLineFontWeight: '700',
+      mixedLineLabelColor: 'series',
       paddingToken: 'padding/p-6',
       paddingPx: 24,
       gapToken: 'gap/gap-2',
@@ -2296,11 +2435,17 @@
         { value: 'outside', label: '꼭짓점 바깥 (outside)' },
         { value: 'none', label: '숨김 (none)' },
       ],
+      mixed: [
+        { value: 'top-outside', label: '도형 위 바깥 (top-outside)' },
+        { value: 'inside-center', label: '바 중앙 내부 (inside-center)' },
+        { value: 'none', label: '숨김 (none)' },
+      ],
     };
 
     function getCurrentLabelPositionValue() {
       if (state.chartType === 'bar') return state.barLabelPos || 'auto';
       if (state.chartType === 'line') return state.lineLabelPos || 'top-outside';
+      if (state.chartType === 'mixed') return state.lineLabelPos || 'top-outside';
       if (state.chartType === 'funnel') return state.funnelLabelPos || 'inside';
       if (state.chartType === 'radar') return state.radarLabelPos || 'outside';
       return state.pieLabelPos || 'outside';
@@ -2329,15 +2474,17 @@
     function updateControlVisibility() {
       const isBar = state.chartType === 'bar';
       const isLine = state.chartType === 'line';
+      const isMixed = state.chartType === 'mixed';
       const isDonut = state.chartType === 'donut';
       const isPie = state.chartType === 'pie';
       const isCircular = isDonut || isPie;
       const isFunnel = state.chartType === 'funnel';
       const isRadar = state.chartType === 'radar';
 
-      document.getElementById('series-mode-field').style.display = isCircular || isFunnel ? 'none' : '';
+      document.getElementById('series-mode-field').style.display =
+        isCircular || isFunnel || isMixed ? 'none' : '';
       document.getElementById('series-names-field').style.display =
-        isCircular || isFunnel || state.seriesMode === 'single' ? 'none' : '';
+        isCircular || isFunnel || (!isMixed && state.seriesMode === 'single') ? 'none' : '';
       document.getElementById('bar-controls').style.display = isBar ? 'flex' : 'none';
       document.getElementById('line-controls').style.display = isLine ? 'flex' : 'none';
       document.getElementById('pie-controls').style.display = isCircular ? 'flex' : 'none';
@@ -2348,7 +2495,21 @@
       document.getElementById('funnel-controls').style.display = isFunnel ? 'flex' : 'none';
       const radarControlsEl = document.getElementById('radar-controls');
       if (radarControlsEl) radarControlsEl.style.display = isRadar ? 'flex' : 'none';
-      document.getElementById('grid-controls').style.display = isBar || isLine ? '' : 'none';
+      const mixedControlsEl = document.getElementById('mixed-controls');
+      if (mixedControlsEl) mixedControlsEl.style.display = isMixed ? 'flex' : 'none';
+      const mixedRightFieldsEl = document.getElementById('mixed-right-axis-fields');
+      if (mixedRightFieldsEl) mixedRightFieldsEl.style.display = state.mixedDualAxis !== false ? '' : 'none';
+      const showMixedBarLbl = state.mixedBarShowLabels !== false;
+      const showMixedLineLbl = state.mixedLineShowLabels !== false;
+      ['mixed-bar-label-fields', 'mixed-bar-font-fields'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = showMixedBarLbl ? '' : 'none';
+      });
+      ['mixed-line-label-fields', 'mixed-line-font-fields', 'mixed-line-color-field'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = showMixedLineLbl ? '' : 'none';
+      });
+      document.getElementById('grid-controls').style.display = isBar || isLine || isMixed ? '' : 'none';
       const refLineFieldsEl = document.getElementById('ref-line-fields');
       const refBandFieldsEl = document.getElementById('ref-band-fields');
       const selectionFieldsEl = document.getElementById('selection-fields');
@@ -2394,7 +2555,14 @@
               sub: 'Line 전용',
               toc: 'Line 도형',
             }
-          : isDonut
+          : isMixed
+            ? {
+                title: 'Mixed (Bar · Line · Area) 스타일',
+                desc: '시리즈 조합 프리셋 · 좌/우 듀얼 Y축 설정',
+                sub: 'Mixed 전용',
+                toc: 'Mixed 조합',
+              }
+            : isDonut
             ? {
                 title: 'Donut 도형 스타일',
                 desc: '내부 구멍 비율 · 조각 간격 · 100% 기준값',
@@ -2426,9 +2594,9 @@
       if (shapeDescEl) shapeDescEl.textContent = shapeMeta.desc;
       if (shapeSubEl) shapeSubEl.textContent = shapeMeta.sub;
       if (tocShapeLabelEl) tocShapeLabelEl.textContent = shapeMeta.toc;
-      if (tocGridBtn) tocGridBtn.style.display = isBar || isLine ? '' : 'none';
+      if (tocGridBtn) tocGridBtn.style.display = isBar || isLine || isMixed ? '' : 'none';
 
-      const exportNum = isBar || isLine ? '07' : '06';
+      const exportNum = isBar || isLine || isMixed ? '07' : '06';
       const spacingNumEl = document.getElementById('spacing-section-num');
       if (spacingNumEl) spacingNumEl.textContent = exportNum;
       if (tocExportNumEl) tocExportNumEl.textContent = exportNum;
@@ -2598,6 +2766,15 @@
         };
       }
 
+      if (state.chartType === 'mixed' && state.mixedDualAxis !== false) {
+        return {
+          top: basePad + (hasTopLegend ? 22 : 12),
+          right: Math.max(42, basePad + 22) + (hasRightLegend ? 96 : 0),
+          bottom: basePad + (hasBottomLegend ? 26 : 16),
+          left: Math.max(36, basePad + 20) + (hasLeftLegend ? 88 : 0),
+        };
+      }
+
       return {
         top: basePad + (hasTopLegend ? 22 : 8),
         right: basePad + (hasRightLegend ? 96 : 4),
@@ -2750,6 +2927,110 @@
           annotations: annotationsOpt,
           xAxis: xAxisOpt,
           yAxis: yAxisOpt,
+        });
+      } else if (state.chartType === 'mixed') {
+        const preset = state.mixedPreset || 'bar-line';
+        const useDual = state.mixedDualAxis !== false && previewMultiSeries.length >= 2;
+        const mixedLabelPos = state.lineLabelPos || 'top-outside';
+        const { xAxisOpt, yAxisOpt } = buildAxisOptions(labelHex, axisLineHex, false);
+        const rightSuffix = String(state.mixedRightSuffix || '').trim();
+        const rightTitle = String(state.mixedRightTitle || '').trim();
+        const mixedBarPos = state.mixedBarLabelPos || 'inside-center';
+        const mixedLinePos = state.mixedLineLabelPos || mixedLabelPos;
+        const mixedBarShow = state.showLabels && state.mixedBarShowLabels !== false;
+        const mixedLineShow = state.showLabels && state.mixedLineShowLabels !== false;
+        const mixedSeries = previewMultiSeries.map((s, idx) => {
+          const isLast = idx === previewMultiSeries.length - 1;
+          let sType = 'bar';
+          if (preset === 'dual-line') {
+            sType = 'line';
+          } else if (preset === 'area-line') {
+            sType = idx === 0 ? 'area' : 'line';
+          } else {
+            sType = previewMultiSeries.length > 1 && isLast ? 'line' : 'bar';
+          }
+          const isRightSeries = useDual && isLast;
+          return {
+            type: sType,
+            name: s.name,
+            data: s.data,
+            color: s.color,
+            yAxisIndex: isRightSeries ? 1 : 0,
+            curve: state.mixedCurve || 'smooth',
+            ...(sType !== 'bar'
+              ? {
+                  labels: {
+                    color: state.mixedLineLabelColor === 'text' ? strongTextHex : s.color,
+                    ...(isRightSeries && rightSuffix
+                      ? { formatter: (v) => `${v.toLocaleString()}${rightSuffix}` }
+                      : {}),
+                  },
+                }
+              : {}),
+          };
+        });
+        activeChart = new Chart(containerEl, {
+          series: mixedSeries,
+          xLabels: !forceEmptyPreview ? xLabels : undefined,
+          padding: padOpt,
+          font: fontOpt,
+          barFont: {
+            family: fontOpt.family,
+            size: state.mixedBarFontSize ?? 11,
+            weight: state.mixedBarFontWeight || '600',
+          },
+          lineFont: {
+            family: fontOpt.family,
+            size: state.mixedLineFontSize ?? 12,
+            weight: state.mixedLineFontWeight || '700',
+          },
+          tooltip: tooltipOpt,
+          selection: selectionOpt,
+          emptyState: emptyStateOpt,
+          animation: animOpt,
+          responsive: { enabled: true },
+          bar: {
+            mode: preset === 'stacked-bar-line' ? 'stacked' : 'grouped',
+            widthRatio: state.widthRatio,
+            barGap: state.gapPx ?? 0,
+            borderRadius: [state.radius, state.radius, 0, 0],
+          },
+          line: {
+            width: 2.5,
+            curve: state.mixedCurve || 'smooth',
+          },
+          points: {
+            fill: bgHex,
+          },
+          area: {
+            topOpacity: state.areaTopOpacity,
+            bottomOpacity: 0.02,
+          },
+          legend: legendOpt,
+          barLabels: {
+            visible: mixedBarShow,
+            position: mixedBarPos,
+            color: isInsideBarLabelPos(mixedBarPos) ? insideLabelHex : strongTextHex,
+            offset: state.mixedBarLabelOffset ?? 6,
+          },
+          lineLabels: {
+            visible: mixedLineShow,
+            position: mixedLinePos,
+            color: strongTextHex,
+            offset: state.mixedLineLabelOffset ?? 10,
+          },
+          grid: gridOpt,
+          annotations: annotationsOpt,
+          xAxis: xAxisOpt,
+          yAxis: yAxisOpt,
+          rightYAxis: useDual
+            ? {
+                visible: true,
+                labelColor: labelHex,
+                ...(rightTitle ? { title: rightTitle } : {}),
+                ...(rightSuffix ? { formatter: (v) => `${v}${rightSuffix}` } : {}),
+              }
+            : { visible: false },
         });
       } else if (state.chartType === 'funnel') {
         const funnelLabelPos = state.funnelLabelPos || 'inside';
@@ -2948,6 +3229,7 @@
       const titleMap = {
         bar: `NanoChart — Bar (${state.barOrientation === 'horizontal' ? 'horizontal · ' : ''}${state.seriesMode})`,
         line: `NanoChart — Line (${state.seriesMode})`,
+        mixed: `NanoChart — Mixed (${state.mixedPreset || 'bar-line'})`,
         donut: `NanoChart — Donut`,
         pie: `NanoChart — Pie`,
         funnel: `NanoChart — Funnel (${state.funnelDirection})`,
@@ -3272,7 +3554,7 @@
     document.getElementById('label-pos-select').addEventListener('change', (e) => {
       const val = e.target.value;
       if (state.chartType === 'bar') state.barLabelPos = val;
-      else if (state.chartType === 'line') state.lineLabelPos = val;
+      else if (state.chartType === 'line' || state.chartType === 'mixed') state.lineLabelPos = val;
       else if (state.chartType === 'funnel') state.funnelLabelPos = val;
       else if (state.chartType === 'radar') state.radarLabelPos = val;
       else state.pieLabelPos = val;
@@ -3430,6 +3712,94 @@
 
     document.getElementById('chk-radar-altfill').addEventListener('change', (e) => {
       state.radarAlternateFill = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-preset-select').addEventListener('change', (e) => {
+      state.mixedPreset = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-curve-select').addEventListener('change', (e) => {
+      state.mixedCurve = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('chk-mixed-dual-axis').addEventListener('change', (e) => {
+      state.mixedDualAxis = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-right-title-input').addEventListener('input', (e) => {
+      state.mixedRightTitle = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-right-suffix-input').addEventListener('input', (e) => {
+      state.mixedRightSuffix = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('chk-mixed-bar-labels').addEventListener('change', (e) => {
+      state.mixedBarShowLabels = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-bar-label-pos').addEventListener('change', (e) => {
+      state.mixedBarLabelPos = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-bar-offset-slider').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10) || 0;
+      state.mixedBarLabelOffset = val;
+      document.getElementById('mixed-bar-offset-txt').innerText = `${val}px`;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-bar-fontsize-slider').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10) || 11;
+      state.mixedBarFontSize = val;
+      document.getElementById('mixed-bar-fontsize-txt').innerText = `${val}px`;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-bar-fontweight-select').addEventListener('change', (e) => {
+      state.mixedBarFontWeight = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('chk-mixed-line-labels').addEventListener('change', (e) => {
+      state.mixedLineShowLabels = e.target.checked;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-line-label-pos').addEventListener('change', (e) => {
+      state.mixedLineLabelPos = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-line-offset-slider').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10) || 0;
+      state.mixedLineLabelOffset = val;
+      document.getElementById('mixed-line-offset-txt').innerText = `${val}px`;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-line-fontsize-slider').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10) || 12;
+      state.mixedLineFontSize = val;
+      document.getElementById('mixed-line-fontsize-txt').innerText = `${val}px`;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-line-fontweight-select').addEventListener('change', (e) => {
+      state.mixedLineFontWeight = e.target.value;
+      renderPreview();
+    });
+
+    document.getElementById('mixed-line-label-color').addEventListener('change', (e) => {
+      state.mixedLineLabelColor = e.target.value;
       renderPreview();
     });
 
@@ -3875,6 +4245,77 @@
         if (annotationsCode) optionsLines.push(annotationsCode);
         optionsLines.push(buildXAxisCode());
         optionsLines.push(buildYAxisCode(false));
+      } else if (state.chartType === 'mixed') {
+        className = 'Chart';
+        const preset = state.mixedPreset || 'bar-line';
+        const useDual = state.mixedDualAxis !== false && multiSeries.length >= 2;
+        const rightSuffix = String(state.mixedRightSuffix || '').trim();
+        const rightTitle = String(state.mixedRightTitle || '').trim();
+        const mixedBarPos = state.mixedBarLabelPos || 'inside-center';
+        const mixedLinePos = state.mixedLineLabelPos || 'top-outside';
+        const mixedBarShow = state.showLabels && state.mixedBarShowLabels !== false;
+        const mixedLineShow = state.showLabels && state.mixedLineShowLabels !== false;
+        const mixedSeriesCode = multiSeries
+          .map((s, idx) => {
+            const isLast = idx === multiSeries.length - 1;
+            const sType =
+              preset === 'dual-line'
+                ? 'line'
+                : preset === 'area-line'
+                  ? idx === 0
+                    ? 'area'
+                    : 'line'
+                  : multiSeries.length > 1 && isLast
+                    ? 'line'
+                    : 'bar';
+            const tok = cssTokens[idx % cssTokens.length];
+            const figmaVar = tokenList[idx % tokenList.length];
+            const yIdx = useDual && isLast ? 1 : 0;
+            const seriesLabelParts = [];
+            if (sType !== 'bar') {
+              if (state.mixedLineLabelColor !== 'text') seriesLabelParts.push(`color: '${tok}'`);
+              if (yIdx === 1 && rightSuffix) {
+                seriesLabelParts.push(`formatter: (v) => \`\${v.toLocaleString()}${rightSuffix}\``);
+              }
+            }
+            const seriesLabelLine =
+              seriesLabelParts.length > 0 ? `\n      labels: { ${seriesLabelParts.join(', ')} },` : '';
+            return `    {\n      type: '${sType}',\n      name: ${JSON.stringify(s.name)},\n      data: ${JSON.stringify(s.data)},\n      color: '${tok}', // ${figmaVar}\n      yAxisIndex: ${yIdx},${seriesLabelLine}\n    },`;
+          })
+          .join('\n');
+
+        optionsLines.push(`  xLabels: ${JSON.stringify(xLabels)},`);
+        optionsLines.push(`  series: [\n${mixedSeriesCode}\n  ],`);
+        optionsLines.push(
+          `  barFont: { family: ${JSON.stringify(fontFamily)}, size: ${state.mixedBarFontSize ?? 11}, weight: '${state.mixedBarFontWeight || '600'}' },`
+        );
+        optionsLines.push(
+          `  lineFont: { family: ${JSON.stringify(fontFamily)}, size: ${state.mixedLineFontSize ?? 12}, weight: '${state.mixedLineFontWeight || '700'}' },`
+        );
+        optionsLines.push(
+          `  bar: {\n    mode: '${preset === 'stacked-bar-line' ? 'stacked' : 'grouped'}',\n    widthRatio: ${state.widthRatio},\n    barGap: ${state.gapPx ?? 0},\n    borderRadius: [${state.radius}, ${state.radius}, 0, 0],\n  },`
+        );
+        optionsLines.push(
+          `  line: {\n    width: 2.5,\n    curve: '${state.mixedCurve || 'smooth'}',\n  },`
+        );
+        optionsLines.push(`  points: { fill: '${bgToken}' },`);
+        optionsLines.push(legendCode);
+        optionsLines.push(
+          `  barLabels: {\n    visible: ${mixedBarShow},\n    position: '${mixedBarPos}',\n    color: '${isInsideBarLabelPos(mixedBarPos) ? insideLabelToken : strongTextToken}',\n    offset: ${state.mixedBarLabelOffset ?? 6},\n  },`
+        );
+        optionsLines.push(
+          `  lineLabels: {\n    visible: ${mixedLineShow},\n    position: '${mixedLinePos}',\n    color: '${strongTextToken}',\n    offset: ${state.mixedLineLabelOffset ?? 10},\n  },`
+        );
+        optionsLines.push(gridCode);
+        if (annotationsCode) optionsLines.push(annotationsCode);
+        optionsLines.push(buildXAxisCode());
+        optionsLines.push(buildYAxisCode(false));
+        if (useDual) {
+          const rightProps = [`visible: true`, `labelColor: '${labelToken}'`];
+          if (rightTitle) rightProps.push(`title: ${JSON.stringify(rightTitle)}`);
+          if (rightSuffix) rightProps.push(`formatter: (v) => \`\${v}${rightSuffix}\``);
+          optionsLines.push(`  rightYAxis: { ${rightProps.join(', ')} },`);
+        }
       } else if (state.chartType === 'funnel') {
         className = 'FunnelChart';
         const funnelLabelPos = state.funnelLabelPos || 'inside';
@@ -4328,6 +4769,42 @@
           document.getElementById('chk-radar-ticks').checked = state.radarShowTicks;
           document.getElementById('chk-radar-points').checked = state.radarShowPoints;
           document.getElementById('chk-radar-altfill').checked = state.radarAlternateFill;
+          state.mixedPreset = state.mixedPreset || 'bar-line';
+          state.mixedCurve = state.mixedCurve || 'smooth';
+          state.mixedDualAxis = state.mixedDualAxis !== false;
+          state.mixedRightTitle = state.mixedRightTitle !== undefined ? String(state.mixedRightTitle) : '(%)';
+          state.mixedRightSuffix = state.mixedRightSuffix !== undefined ? String(state.mixedRightSuffix) : '%';
+          document.getElementById('mixed-preset-select').value = state.mixedPreset;
+          document.getElementById('mixed-curve-select').value = state.mixedCurve;
+          document.getElementById('chk-mixed-dual-axis').checked = state.mixedDualAxis;
+          document.getElementById('mixed-right-title-input').value = state.mixedRightTitle;
+          document.getElementById('mixed-right-suffix-input').value = state.mixedRightSuffix;
+          state.mixedBarShowLabels = state.mixedBarShowLabels !== false;
+          state.mixedBarLabelPos = state.mixedBarLabelPos || 'inside-center';
+          state.mixedBarLabelOffset = state.mixedBarLabelOffset ?? 6;
+          state.mixedBarFontSize = state.mixedBarFontSize ?? 11;
+          state.mixedBarFontWeight = String(state.mixedBarFontWeight || '600');
+          state.mixedLineShowLabels = state.mixedLineShowLabels !== false;
+          state.mixedLineLabelPos = state.mixedLineLabelPos || 'top-outside';
+          state.mixedLineLabelOffset = state.mixedLineLabelOffset ?? 10;
+          state.mixedLineFontSize = state.mixedLineFontSize ?? 12;
+          state.mixedLineFontWeight = String(state.mixedLineFontWeight || '700');
+          state.mixedLineLabelColor = state.mixedLineLabelColor || 'series';
+          document.getElementById('chk-mixed-bar-labels').checked = state.mixedBarShowLabels;
+          document.getElementById('mixed-bar-label-pos').value = state.mixedBarLabelPos;
+          document.getElementById('mixed-bar-offset-slider').value = state.mixedBarLabelOffset;
+          document.getElementById('mixed-bar-offset-txt').innerText = `${state.mixedBarLabelOffset}px`;
+          document.getElementById('mixed-bar-fontsize-slider').value = state.mixedBarFontSize;
+          document.getElementById('mixed-bar-fontsize-txt').innerText = `${state.mixedBarFontSize}px`;
+          document.getElementById('mixed-bar-fontweight-select').value = state.mixedBarFontWeight;
+          document.getElementById('chk-mixed-line-labels').checked = state.mixedLineShowLabels;
+          document.getElementById('mixed-line-label-pos').value = state.mixedLineLabelPos;
+          document.getElementById('mixed-line-offset-slider').value = state.mixedLineLabelOffset;
+          document.getElementById('mixed-line-offset-txt').innerText = `${state.mixedLineLabelOffset}px`;
+          document.getElementById('mixed-line-fontsize-slider').value = state.mixedLineFontSize;
+          document.getElementById('mixed-line-fontsize-txt').innerText = `${state.mixedLineFontSize}px`;
+          document.getElementById('mixed-line-fontweight-select').value = state.mixedLineFontWeight;
+          document.getElementById('mixed-line-label-color').value = state.mixedLineLabelColor;
           const padIdx = Math.max(
             0,
             PADDING_STEPS.findIndex((s) => s.px === (state.paddingPx ?? 24) || s.token === state.paddingToken)

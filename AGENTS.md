@@ -1,6 +1,6 @@
 # AGENTS.md — Developer & AI Agent Guide for `@ju9nu7/nanocharts`
 
-> **문서 목적:** AI 에이전트 및 기여자가 `@ju9nu7/nanocharts` (`v1.0.0`) 코드베이스의 아키텍처 원칙, 번들 제약, 컨벤션, 빌드/검증 명령어 및 **세션 간 작업 기록 프로토콜**을 일관되게 준수하도록 안내합니다.
+> **문서 목적:** AI 에이전트 및 기여자가 `@ju9nu7/nanocharts` (`v1.0.1`) 코드베이스의 아키텍처 원칙, 번들 제약, 컨벤션, 빌드/검증 명령어 및 **세션 간 작업 기록 프로토콜**을 일관되게 준수하도록 안내합니다.
 
 ---
 
@@ -49,6 +49,7 @@
 src/
 ├── types/index.ts          # 모든 차트 옵션, 데이터 구조, 스타일 인터페이스
 ├── core/
+│   ├── MixedChart.ts       # 통합 혼합 차트 Chart 오케스트레이터 (bar/line/area 조합, 좌/우 듀얼 Y축, 줌/팬, toSVG)
 │   ├── Chart.ts            # BarChart 오케스트레이터 (단일/Grouped/Stacked/Percent, 줌/팬, toSVG)
 │   ├── LineChart.ts        # LineChart 오케스트레이터 (단일/Multi-Line/Stacked Area, LTTB, 줌/팬, toSVG)
 │   ├── PieChart.ts         # PieChart 오케스트레이터 (순수 파이/도넛 호환, 트랙, 극좌표 히트, Lerp 팝아웃, toSVG)
@@ -133,6 +134,6 @@ npx.cmd publint
 # 배포 파일 목록 사전 검증
 npm.cmd pack --dry-run
 
-# npm 정식 공개 배포 (SemVer 버전 증가 후 실행, 현재 v1.0.0)
+# npm 정식 공개 배포 (SemVer 버전 증가 후 실행, 현재 v1.0.1)
 npm.cmd publish --access public
 ```

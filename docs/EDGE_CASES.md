@@ -1,6 +1,6 @@
 # 엣지 케이스 방어 로직 명세서 (`docs/EDGE_CASES.md`)
 
-> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.0`)의 실제 소스 코드에 구현된 경계값·예외 입력 방어 로직을 항목별로 정리합니다.
+> **문서 목적:** `@ju9nu7/nanocharts` (`v1.0.1`)의 실제 소스 코드에 구현된 경계값·예외 입력 방어 로직을 항목별로 정리합니다.
 
 ---
 
@@ -13,7 +13,7 @@
 | `FunnelSeries` | `data.length === 0`이면 `calculateStages()`가 `[]` 반환, `render()`·`toSvgElements()` 즉시 return. |
 | `RadarChart` / `RadarSeries` | `axisLabels.length === 0` 또는 활성 `series`가 `0`개이면 `layout = null` 및 모든 레이어 clear 처리 (`emptyState` 활성화 시 육각형 거미줄 가이드 + 안내 문구 렌더링). 축 개수가 `3` 미만일 때도 원형 격자 및 직선 경로로 깨짐 없이 폴백. |
 | `Legend` | 활성 아이템이 `0`개이면 `display: none` 처리 및 `getReservedPadding()`이 `{}` 반환. |
-| `EmptyState` | 전체 6종 차트에서 `data: []`이거나 범례 토글로 모든 항목이 비활성화되었을 때 `emptyState`가 켜져 있으면 진행 중인 애니메이션·툴팁·오버레이를 정리하고 차트 유형별 가이드(`cartesian` 격자 / `circular` 링 / `funnel` 단계 / `radar` 거미줄)와 중앙 안내 문구를 Canvas 및 `toSVG()`에 안전하게 렌더링. `emptyState` 미지정 시 기존 빈 캔버스 동작 100% 하위 호환 유지. |
+| `EmptyState` | 전체 7종 차트에서 `data: []`이거나 범례 토글로 모든 항목이 비활성화되었을 때 `emptyState`가 켜져 있으면 진행 중인 애니메이션·툴팁·오버레이를 정리하고 차트 유형별 가이드(`cartesian` 격자 / `circular` 링 / `funnel` 단계 / `radar` 거미줄)와 중앙 안내 문구를 Canvas 및 `toSVG()`에 안전하게 렌더링. `emptyState` 미지정 시 기존 빈 캔버스 동작 100% 하위 호환 유지. |
 | 줌/팬 (`BarChart`, `LineChart`) | `totalCount === 0` 또는 `step <= 0`이면 `handleZoom()`·`handlePan()` 즉시 return. |
 
 ---
@@ -78,5 +78,5 @@
 | **컨테이너 `width <= 0` (`display: none` 등)** | `resolveContainerDimensions()`가 DOM 스타일(`minHeight`)을 변형하지 않고 `{ width: 0, height: 0, isCompact: false }` 반환. `resize()`·`render()`·`LayerManager.resize()` 모두 `width <= 0 \|\| height <= 0 \|\| !Number.isFinite(...)`이면 즉시 return. |
 | **컨테이너 높이 `0` (CSS `height` 미지정)** | `width > 0`이고 `rawHeight <= 10`이면 `aspectRatio`와 `minHeight`(`200px`)로 자동 높이를 산출하고 `container.style.minHeight`를 설정. 최소 크기는 `Math.max(120, ...)` 보장. |
 | **플롯 영역 역전 방지** | `syncScaleRanges()`에서 `Math.max(eff.left + 20, width - eff.right)`, `Math.max(eff.top + 20, height - eff.bottom)`으로 최소 `20px` 플롯 크기 보장. |
-| **SSR (Node.js / 비브라우저 환경)** | 6종 차트(`BarChart`, `LineChart`, `PieChart`, `DonutChart`, `FunnelChart`, `RadarChart`) 및 `LayerManager` 생성자에서 `typeof window === 'undefined' \|\| typeof document === 'undefined'` 체크 후 명시적 `Error` 발생. `resolveColor()`는 `try/catch`로 `getComputedStyle` 예외를 무시하고 내장 토큰 폴백. |
+| **SSR (Node.js / 비브라우저 환경)** | 7종 차트(`Chart`, `BarChart`, `LineChart`, `PieChart`, `DonutChart`, `FunnelChart`, `RadarChart`) 및 `LayerManager` 생성자에서 `typeof window === 'undefined' \|\| typeof document === 'undefined'` 체크 후 명시적 `Error` 발생. `resolveColor()`는 `try/catch`로 `getComputedStyle` 예외를 무시하고 내장 토큰 폴백. |
 | **잘못된 DOM 선택자** | `document.querySelector(container)`가 `null`이면 `Invalid container element or selector` 에러를 즉시 발생. |
